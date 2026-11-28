@@ -1,0 +1,558 @@
+<title>واج‌بان، نگهبان سخن</title>
+<!--
+  This font is considered a proprietary software. To gain information about the laws regarding the use of these fonts, please visit www.fontiran.com
+  This set of fonts are used in this project under the license: (3CP2ZTOG)
+  https://fontiran.com/license/3CP2ZTOG
+-->
+<meta name="claude:viewport-fit-sides" content="cover">
+<script>
+  // Light unless the reader chose dark on this page before.
+  try { document.documentElement.dataset.theme = localStorage.getItem("vajban:theme") || localStorage.getItem("dorostnevis:theme") || "light"; }
+  catch (e) { document.documentElement.dataset.theme = "light"; }
+</script>
+<script src="app.js" defer charset="utf-8"></script>
+<style>
+  /* Vazirmatn (OFL), self-hosted since 1.6.16: Google Fonts is filtered or slow in Iran and its stylesheet blocked the first paint */
+  @font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/vazirmatn-arabic-400.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC; }
+  @font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/vazirmatn-arabic-500.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC; }
+  @font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/vazirmatn-arabic-700.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC; }
+  @font-face { font-family: "Vazirmatn"; font-style: normal; font-weight: 800; font-display: swap; src: url(/fonts/vazirmatn-arabic-800.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC; }
+  /* Layout: one sheet of paper. The text is the page; errors are marked on it with a highlighter
+     (red: certain, yellow: possible) and explained in a note that opens on the word itself. */
+  /* Colours, type and shapes follow sorayesh.com: a cream page, a white sheet, olive ink. */
+  :root {
+    --bg: #f5f2e8;
+    --paper: #ffffff;
+    --surface-2: #ebe8db;
+    --ink: #2b2e22;
+    --muted: #666a56;
+    --line: #e2dfd0;
+    --lapis: #5f6549;
+    --lapis-soft: #e6e8dc;
+    --ok: #3d6b34;
+    --ok-soft: #e3eedb;
+    --judge: #8a5a00;
+    --judge-soft: #f6ecd2;
+    --hl-red: rgb(255 92 92 / 0.34);
+    --hl-red-strong: rgb(235 64 64 / 0.55);
+    --hl-yellow: rgb(255 214 10 / 0.5);
+    --hl-yellow-strong: rgb(245 190 0 / 0.75);
+    --hl-blue: rgb(70 140 255 / 0.26);
+    --hl-blue-strong: rgb(50 120 240 / 0.5);
+    --advice: #2f5fb3;
+    --advice-soft: #e4ecfa;
+    --shadow: 0 1px 2px rgb(60 66 45 / .06), 0 8px 24px rgb(60 66 45 / .07);
+    --shadow-pop: 0 2px 6px rgb(60 66 45 / .1), 0 14px 36px rgb(60 66 45 / .16);
+    --font: "Kahroba", "Vazirmatn", Tahoma, sans-serif;
+    --radius: 18px;
+    --cntr: 50;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1a1c15; --paper: #23261d; --surface-2: #2c2f25; --ink: #e9e7dc; --muted: #94977f; --line: #34372b;
+      --lapis: #b3b996; --lapis-soft: #33372a; --ok: #9fcf86; --ok-soft: #26331f; --judge: #e9b75a; --judge-soft: #3a3016;
+      --hl-red: rgb(255 90 90 / 0.32); --hl-red-strong: rgb(255 90 90 / 0.5);
+      --hl-yellow: rgb(255 210 40 / 0.3); --hl-yellow-strong: rgb(255 210 40 / 0.48);
+      --hl-blue: rgb(110 165 255 / 0.3); --hl-blue-strong: rgb(110 165 255 / 0.5); --advice: #9dbcf2; --advice-soft: #22304a;
+      --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .35);
+      --shadow-pop: 0 2px 6px rgb(0 0 0 / .35), 0 14px 36px rgb(0 0 0 / .5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1a1c15; --paper: #23261d; --surface-2: #2c2f25; --ink: #e9e7dc; --muted: #94977f; --line: #34372b;
+    --lapis: #b3b996; --lapis-soft: #33372a; --ok: #9fcf86; --ok-soft: #26331f; --judge: #e9b75a; --judge-soft: #3a3016;
+    --hl-red: rgb(255 90 90 / 0.32); --hl-red-strong: rgb(255 90 90 / 0.5);
+    --hl-yellow: rgb(255 210 40 / 0.3); --hl-yellow-strong: rgb(255 210 40 / 0.48);
+    --hl-blue: rgb(110 165 255 / 0.3); --hl-blue-strong: rgb(110 165 255 / 0.5); --advice: #9dbcf2; --advice-soft: #22304a;
+    --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .35);
+    --shadow-pop: 0 2px 6px rgb(0 0 0 / .35), 0 14px 36px rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 16px;
+    font-weight: 350;
+    line-height: 1.75;
+    letter-spacing: -0.01em;
+    direction: rtl;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Kahroba's contrast axis, as on sorayesh.com */
+  *, *::before, *::after { font-variation-settings: "CNTR" var(--cntr), "wdth" 100; }
+  strong, b { font-weight: 500; }
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    gap: 18px;
+  }
+  /* the header: title and motto on the centre line, a short note under them */
+  .head { display: grid; justify-items: center; text-align: center; gap: 2px; padding-top: 6px; }
+  h1 { margin: 0; font-weight: 500; font-size: clamp(1.9rem, 5vw, 2.4rem); line-height: 1.25; }
+  h1 .zwnj-demo { color: var(--lapis); }
+  .motto { margin: 0 0 10px; color: var(--muted); font-weight: 450; font-size: 1rem; letter-spacing: 0.02em; }
+  .lede { margin: 0; color: var(--ink); max-width: 46ch; text-wrap: balance; }
+  /* the measured accuracy (1.6.11): a quiet pill under the motto, a link to how it is measured */
+  .score { margin: -4px 0 12px; font-size: 0.85rem; }
+  .score a { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); color: var(--ink); text-decoration: none; }
+  .score strong { font-weight: 600; color: var(--lapis); }
+  .score-how { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .privacy { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
+  footer a { color: var(--lapis); }
+
+  /* icon buttons: a round pill, the icon in the text colour, a 44px target */
+  .icon-btn {
+    flex: none; display: inline-grid; place-items: center;
+    width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
+    background: var(--surface-2); color: var(--ink); cursor: pointer;
+    transition: transform .12s, opacity .15s;
+  }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .icon-btn-small { background: transparent; color: var(--muted); }
+  .icon-btn-small:hover { color: var(--ink); background: var(--surface-2); }
+  .icon { display: block; }
+
+  /* the sheet */
+  .sheet {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    padding: 18px clamp(14px, 3.4vw, 28px) 22px;
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+  .summary { margin: 0; font-weight: 450; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .key { display: inline-flex; gap: 6px; align-items: center; font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+  .swatch { width: 22px; height: 12px; border-radius: 3px 6px 4px 5px; }
+  .swatch-red { background: var(--hl-red-strong); }
+  .swatch-yellow { background: var(--hl-yellow-strong); }
+  .swatch-blue { background: var(--hl-blue-strong); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .toolbar .btn { min-height: 44px; }
+  /* a phone: «درست‌کن» and the five icons on one row */
+  @media (max-width: 430px) {
+    .bar { justify-content: stretch; }
+    .toolbar { flex-wrap: nowrap; gap: 4px; width: 100%; justify-content: space-between; }
+    .toolbar .btn { padding: var(--pill-shift) 14px 0; flex: 1 1 auto; max-width: 120px; }
+  }
+  .status-row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; min-height: 1.4em; }
+  .status { color: var(--ok); font-size: 0.85rem; margin: 0; }
+  /* 1.6.15: the notice of an automatic batch, at the top of the sheet (the owner: «تو چشم باشه»); stays until the next edit */
+  .autofix {
+    order: -1; flex: 1 1 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+    padding: 8px 10px 8px 8px; border-radius: 14px; background: var(--ok-soft); color: var(--ok);
+    border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); font-weight: 500;
+  }
+  .autofix[hidden] { display: none; }
+  /* 1.6.16: loading the rules and the lexicon (≈9 MB raw, 2 MB over the wire): the editor is veiled and a bar with a
+     percentage sits on it (the owner); shown only after a moment (a cached visit never sees it), fades when ready. The
+     veil lets every tap through: typing and pasting work meanwhile, and are checked once ready */
+  .loading {
+    position: absolute; inset: -4px; z-index: 2; display: grid; place-items: center; pointer-events: none;
+    background: color-mix(in srgb, var(--paper) 62%, transparent); border-radius: 12px;
+    opacity: 1; transition: opacity .35s ease;
+  }
+  .loading[hidden] { display: none; }
+  .loading.fade { opacity: 0; }
+  .loading-card {
+    width: min(320px, 86%); display: grid; gap: 8px; padding: 12px 16px 14px; border-radius: 14px;
+    background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--ink); font-size: 0.9rem; text-align: center;
+  }
+  .loading-track { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; position: relative; }
+  .loading-bar { position: absolute; inset: 0; background: var(--lapis); transform-origin: right center; transform: scaleX(0); transition: transform .25s ease-out; border-radius: 3px; }
+  .loading.indeterminate .loading-bar { inset: 0 auto 0 0; width: 35%; transform: none; animation: loading-slide 1.3s ease-in-out infinite; }
+  @keyframes loading-slide { from { right: -35%; left: auto; } to { right: 100%; left: auto; } }
+  @media (prefers-reduced-motion: reduce) { .loading, .loading-bar { transition: none; } .loading.indeterminate .loading-bar { animation-duration: 3s; } }
+  .autofix .autofix-icon { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: var(--paper); }
+  .autofix .autofix-text { flex: 1 1 auto; min-width: 0; }
+  .autofix .autofix-text strong { font-weight: 800; font-size: 1.1em; }
+  .autofix .btn { flex: none; color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--paper); }
+  .link-btn {
+    font: inherit; color: var(--lapis); background: none; border: 0; padding: 0; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+  }
+  .link-btn:hover { text-decoration-color: currentColor; }
+  .changes { font-size: 0.85rem; color: var(--muted); margin-top: -6px; }
+  .changes summary { cursor: pointer; color: var(--ink); }
+  .changes ol { margin: 6px 0 0; padding-inline-start: 1.4em; columns: 2 220px; column-gap: 24px; }
+  .changes li { break-inside: avoid; }
+
+  /* the editor: the text itself is editable, and the marks are painted on its own words
+     (::highlight), so they cannot drift off them */
+  .editor-head { display: flex; justify-content: flex-start; align-items: center; gap: 4px 18px; flex-wrap: wrap; margin: -8px 0 -10px; }
+  .auto-toggle[hidden] { display: none; }
+  .auto-toggle { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; font-size: 0.85rem; color: var(--muted); cursor: pointer; user-select: none; }
+  .auto-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--lapis); flex: none; }
+  .editor { position: relative; }
+  .text {
+    min-height: 12em;
+    margin: 0;
+    padding: 6px 2px;
+    font-family: var(--font);
+    font-size: 1.3rem;
+    font-weight: 350;
+    line-height: 2.3;
+    white-space: pre-wrap;
+    /* «anywhere», not «break-word» (1.6.9): a long address or a run of «____» in the text would otherwise widen
+       the box past the screen and shift the whole page sideways on a phone */
+    overflow-wrap: anywhere;
+    direction: rtl;
+    /* always right to left (1.6.5): «plaintext» (1.5.2) let an empty line or a line starting with a Latin
+       word run left to right; the iPhone tap past a line's end is put right in app.ts (fixTapCaret) */
+    unicode-bidi: isolate;
+    text-align: right;
+    color: var(--ink);
+    caret-color: var(--lapis);
+    outline: none;
+    -webkit-user-modify: read-write-plaintext-only;
+  }
+  /* a final line break needs something after it to take up a line */
+  .text::after { content: "\200b"; }
+  .text.is-empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+  .editor:focus-within { box-shadow: 0 2px 0 -1px var(--lapis); }
+  .text::highlight(vb-red) { background-color: rgb(255 92 92 / 0.34); color: inherit; }
+  .text::highlight(vb-yellow) { background-color: rgb(255 214 10 / 0.5); color: inherit; }
+  .text::highlight(vb-red-open) { background-color: rgb(235 64 64 / 0.55); color: inherit; }
+  .text::highlight(vb-yellow-open) { background-color: rgb(245 190 0 / 0.75); color: inherit; }
+  .text::highlight(vb-blue) { background-color: rgb(70 140 255 / 0.26); color: inherit; }
+  .text::highlight(vb-blue-open) { background-color: rgb(50 120 240 / 0.5); color: inherit; }
+  .text::highlight(vb-zwnj) { text-decoration: underline 2px #5f6549; text-underline-offset: 6px; }
+  /* a note about the whole sentence («جملۀ بلند»): a dotted line under it, not a word's highlight */
+  .text::highlight(vb-sentence) { text-decoration: underline dotted 2px rgb(50 120 240 / 0.7); text-underline-offset: 9px; }
+  .text::highlight(vb-sentence-open) { text-decoration: underline dotted 3px rgb(50 120 240); text-underline-offset: 9px; background-color: rgb(70 140 255 / 0.1); }
+  :root[data-theme="dark"] .text::highlight(vb-red) { background-color: rgb(255 90 90 / 0.32); }
+  :root[data-theme="dark"] .text::highlight(vb-yellow) { background-color: rgb(255 210 40 / 0.3); }
+  :root[data-theme="dark"] .text::highlight(vb-red-open) { background-color: rgb(255 90 90 / 0.5); }
+  :root[data-theme="dark"] .text::highlight(vb-yellow-open) { background-color: rgb(255 210 40 / 0.48); }
+  :root[data-theme="dark"] .text::highlight(vb-blue) { background-color: rgb(110 165 255 / 0.3); }
+  :root[data-theme="dark"] .text::highlight(vb-blue-open) { background-color: rgb(110 165 255 / 0.5); }
+  :root[data-theme="dark"] .text::highlight(vb-zwnj) { text-decoration-color: #b3b996; }
+  :root[data-theme="dark"] .text::highlight(vb-sentence) { text-decoration-color: rgb(110 165 255 / 0.75); }
+  :root[data-theme="dark"] .text::highlight(vb-sentence-open) { text-decoration-color: rgb(110 165 255); background-color: rgb(110 165 255 / 0.12); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .text::highlight(vb-red) { background-color: rgb(255 90 90 / 0.32); }
+    :root:not([data-theme="light"]) .text::highlight(vb-yellow) { background-color: rgb(255 210 40 / 0.3); }
+    :root:not([data-theme="light"]) .text::highlight(vb-red-open) { background-color: rgb(255 90 90 / 0.5); }
+    :root:not([data-theme="light"]) .text::highlight(vb-yellow-open) { background-color: rgb(255 210 40 / 0.48); }
+    :root:not([data-theme="light"]) .text::highlight(vb-blue) { background-color: rgb(110 165 255 / 0.3); }
+    :root:not([data-theme="light"]) .text::highlight(vb-blue-open) { background-color: rgb(110 165 255 / 0.5); }
+    :root:not([data-theme="light"]) .text::highlight(vb-sentence) { text-decoration-color: rgb(110 165 255 / 0.75); }
+    :root:not([data-theme="light"]) .text::highlight(vb-sentence-open) { text-decoration-color: rgb(110 165 255); background-color: rgb(110 165 255 / 0.12); }
+  }
+  .zw { position: relative; }
+  .zw::after {
+    content: ""; position: absolute; top: 0.45em; bottom: 0.45em; inset-inline-start: -1px;
+    width: 2px; border-radius: 1px; background: var(--lapis);
+  }
+
+  /* settings: one setting per row, its name on the right and its control on the left; on a
+     wide screen two columns, never a name apart from its control */
+  .options {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 4px 28px;
+    font-size: 0.9rem; color: var(--ink);
+    border-top: 1px solid var(--line); padding-top: 10px;
+  }
+  .opt { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; min-width: 0; }
+  .opt > span { flex: 0 1 auto; }
+  .opt select { flex: 0 1 auto; min-width: 0; max-width: 62%; }
+  .opt-check { justify-content: flex-start; gap: 10px; cursor: pointer; }
+  .opt-group { min-width: 0; }
+  .opt-help { margin: 0 0 6px; font-size: 0.8rem; line-height: 1.7; color: var(--muted); overflow-wrap: break-word; }
+  .opt-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--lapis); flex: none; }
+  select {
+    font: inherit; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; min-height: 36px;
+  }
+  .style-rules { font-size: 0.85rem; color: var(--muted); }
+  .style-rules summary { cursor: pointer; color: var(--ink); font-weight: 450; }
+  .style-hint { font-weight: 400; color: var(--muted); font-size: 0.78rem; margin-inline-start: 6px; }
+  .style-note { margin: 8px 0; font-size: 0.8rem; }
+  .style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px 14px; }
+  .style-grid label { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; color: var(--ink); }
+  .style-grid small { color: var(--muted); font-size: 0.75rem; }
+
+  .btn {
+    font: inherit; font-weight: 450;
+    border: 0; background: var(--lapis); color: var(--bg);
+    border-radius: 999px; min-height: 40px; padding: var(--pill-shift) 18px 0; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; line-height: 1;
+    transition: transform .12s, opacity .15s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn-quiet { background: var(--surface-2); color: var(--ink); }
+  .btn-small { min-height: 30px; padding: var(--pill-shift) 12px 0; font-size: 0.85rem; }
+  .btn-report { margin-inline-start: auto; background: transparent; color: var(--muted); font-weight: 350; }
+  .btn-report:hover { color: var(--judge); background: var(--surface-2); }
+  textarea:focus-visible, select:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--lapis); outline-offset: 2px;
+  }
+
+  /* the note that opens on a marked word */
+  .pop[hidden] { display: none; }
+  .pop {
+    position: absolute;
+    z-index: 20;
+    width: min(400px, calc(100vw - 24px));
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+    padding: 12px 14px 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .pop::before {
+    content: ""; position: absolute; width: 12px; height: 12px;
+    background: var(--paper); border: 1px solid var(--line); border-width: 1px 0 0 1px;
+    transform: rotate(45deg);
+    top: -7px; left: var(--arrow-x, 50%); margin-left: -6px;
+  }
+  .pop.above::before { top: auto; bottom: -7px; border-width: 0 1px 1px 0; }
+  .pop-nav { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
+  .pop-nav .grow { flex: 1; }
+  .pop-nav button {
+    font: inherit; color: var(--lapis); background: transparent; border: 1px solid var(--line);
+    border-radius: 999px; padding: calc(0.25em + var(--pill-shift)) 10px calc(0.25em - var(--pill-shift)); cursor: pointer; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pop-nav button:disabled { opacity: 0.4; cursor: default; }
+  .pop-close { border: 0 !important; font-size: 1.1rem !important; color: var(--muted) !important; }
+
+  .issue { position: relative; display: grid; gap: 4px; padding-top: 2px; }
+  .issue + .issue { border-top: 1px solid var(--line); padding-top: 10px; }
+  .issue.has-confidence .issue-head { padding-inline-end: 96px; min-height: 30px; }
+  .issue.has-note .issue-head { padding-inline-end: 132px; min-height: 30px; }
+  .confidence { position: absolute; top: 2px; inset-inline-end: 0; display: grid; justify-items: center; gap: 2px; }
+  .issue + .issue .confidence { top: 10px; }
+  .confidence-label { font-size: 0.66rem; color: var(--muted); line-height: 1.2; white-space: nowrap; }
+  .confidence-none { width: 120px; text-align: center; }
+  .confidence-why { font-size: 0.66rem; line-height: 1.35; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 1px 6px; }
+  .dots { display: flex; gap: 3px; direction: ltr; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; }
+  .issue-head { display: flex; gap: 6px; flex-wrap: wrap; }
+  /*
+   * Pills and buttons: the label centred in its box both ways (1.5.2). Kahroba's ascent is much
+   * taller than its descent, so a normal line box leaves the letters high: the box is a flexbox with
+   * line-height 1 and a little more padding on top than below (--pill-shift).
+   */
+  :root { --pill-shift: 0.12em; }
+  .chip {
+    font-size: 0.72rem; font-weight: 450; color: var(--lapis); background: var(--lapis-soft); border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+    padding: calc(0.3em + var(--pill-shift)) 0.75em calc(0.3em - var(--pill-shift)); min-height: 1.9em; box-sizing: border-box;
+  }
+  .chip-judge { color: var(--judge); background: var(--judge-soft); }
+  .chip-style { color: var(--ok); background: var(--bg); border: 1px solid var(--line); }
+  .chip-advice { color: var(--advice); background: var(--advice-soft); }
+  .change { margin: 0; font-size: 1.15rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; overflow-wrap: anywhere; min-width: 0; }
+  .change-words { font-size: 0.85rem; }
+  .from { text-decoration: line-through; text-decoration-color: var(--muted); color: var(--muted); }
+  .issue-judge .from, .no-fix .from { text-decoration: none; color: var(--ink); }
+  .to { font-weight: 500; color: var(--ok); }
+  .arrow { color: var(--muted); }
+  .msg { margin: 0; font-size: 0.92rem; }
+  .source { margin: 0; font-size: 0.76rem; color: var(--muted); }
+  .cite-link { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .cite-link:hover, .cite-link:focus-visible { color: var(--lapis); text-decoration-color: currentColor; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+  .btn-edit, .btn-all { display: inline-flex; gap: 4px; align-items: center; }
+  .btn-edit .icon, .btn-all .icon { width: 16px; height: 16px; }
+  .btn-all[aria-pressed="true"] { background: var(--lapis-soft); color: var(--lapis); box-shadow: inset 0 0 0 1px var(--lapis); }
+  /* «کل متن محاوره‌ای است؟» on a colloquial card (1.6.2) */
+  .ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85rem; color: var(--ink); background: var(--advice-soft); border-radius: 12px; padding: 6px 10px; }
+  .ask-q { display: inline-flex; gap: 4px; align-items: center; margin-inline-end: auto; }
+  .ask-q .icon { width: 16px; height: 16px; color: var(--advice); }
+  /* «همۀ عددها» (1.6.6): the question opens in the card when the button is tapped */
+  .ask[hidden] { display: none; }
+  .btn-all[aria-expanded="true"] { background: var(--lapis-soft); color: var(--lapis); box-shadow: inset 0 0 0 1px var(--lapis); }
+  .or { color: var(--muted); font-weight: 350; font-size: 0.9rem; }
+
+  footer { color: var(--muted); font-size: 0.95rem; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+  .foot a { text-decoration: none; font-weight: 450; }
+  .foot .ver { font-size: 0.85rem; }
+  .foot-end { display: inline-flex; gap: 4px; align-items: center; }
+  .foot .reports-panel { flex-basis: 100%; }
+
+  .report-dialog {
+    width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper); color: var(--ink); padding: 18px; direction: rtl; font-family: var(--font);
+  }
+  .report-dialog::backdrop { background: rgb(26 28 21 / 0.45); }
+  .report-dialog h2 { margin: 0 0 6px; font-size: 1.1rem; }
+  .report-dialog form { display: grid; gap: 10px; }
+  .report-intro, .report-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+  .report-preview {
+    margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; font-size: 0.9rem;
+  }
+  .report-preview dt { color: var(--muted); }
+  .report-preview dd { margin: 0; overflow-wrap: anywhere; }
+  .report-dialog label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+  .report-dialog textarea {
+    min-height: 72px; font: inherit; font-size: 1rem; line-height: 1.8; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px;
+  }
+  .report-result { margin: 0; font-size: 0.85rem; color: var(--judge); min-height: 1.2em; }
+  .reports-panel { border-top: 1px solid var(--line); padding-top: 10px; }
+  .reports-panel summary { cursor: pointer; color: var(--ink); font-weight: 450; }
+  .reports-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+  .report-item { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; background: var(--paper); }
+  .report-item p { margin: 0 0 4px; }
+  .report-head { font-weight: 500; color: var(--ink); }
+  .report-context { color: var(--ink); }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <h1>واج<span class="zwnj-demo">‌</span>بان</h1>
+    <p class="motto">نگهبان سخن</p>
+    <p class="score"><a href="/about#accuracy">دقت واج‌بان: <strong>{{ACCURACY}}٪</strong><span class="score-how">چطور سنجیدیم؟</span></a></p>
+    <p class="lede">متن را بنویسید یا بچسبانید. قرمز یعنی غلط قطعی، زرد یعنی شاید غلط، آبی یعنی پیشنهاد؛ روی هر کدام بزنید تا توضیحش را ببینید.</p>
+    <p class="privacy">متن شما از این صفحه بیرون نمی‌رود.</p>
+  </header>
+
+  <main class="sheet" aria-label="ویرایشگر">
+    <div class="bar">
+      <p class="autofix" id="autofix" role="status" aria-live="polite" hidden><span class="autofix-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="autofix-text" id="autofix-text"></span><button type="button" class="btn btn-small" id="autofix-undo">بازگشت</button></p>
+      <p class="summary" id="summary" aria-live="polite">در حال بارگذاری قواعد…</p>
+      <div class="toolbar">
+        <button type="button" class="btn" id="apply-all" title="جایگزینی همۀ غلط‌های قطعی" aria-label="جایگزینی همۀ غلط‌های قطعی">درست‌کن</button>
+        <button type="button" class="icon-btn" id="review" title="مرور ایرادها" aria-label="مرور ایرادها"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="17.5" cy="16.5" r="3"/><path d="M19.7 18.7L22 21"/></svg></button>
+        <button type="button" class="icon-btn" id="undo" title="بازگشت" aria-label="بازگشت" disabled><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
+        <button type="button" class="icon-btn" id="paste" title="چسباندن" aria-label="چسباندن"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg></button>
+        <button type="button" class="icon-btn" id="copy" title="رونوشت" aria-label="رونوشت"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg></button>
+        <button type="button" class="icon-btn" id="clear" title="پاک کردن" aria-label="پاک کردن"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M9 7V4h6v3"/></svg></button>
+      </div>
+    </div>
+    <div class="editor-head">
+      <label class="auto-toggle" title="اصلاح خودکار: ایرادهای تایپی (فاصله و نیم‌فاصلۀ اشتباه، «ی» و «ک» عربی، نویسه‌های نادیدنی، گیومه و ویرگول لاتین، تنوین جاافتاده) و غلط‌های همیشگی مثل «بخصوص»، «تاثیر» و «سئوال» بی‌پرسش درست می‌شوند؛ هر بار با «بازگشت» برمی‌گردد."><input type="checkbox" id="auto-fix" checked aria-label="اصلاح خودکار ایرادهای تایپی و غلط‌های همیشگی (فاصله، نیم‌فاصله، «ی» و «ک» عربی، نشانه‌های لاتین، «بخصوص»، «تاثیر»)؛ با «بازگشت» برمی‌گردد"><span>اصلاح خودکار</span></label>
+      <label class="auto-toggle" id="colloq-toggle" hidden title="کل متن محاوره‌ای است: واژه‌های محاوره‌ای («دیگه»، «می‌خوام»، «رو»، «اون») در همۀ متن درست شمرده می‌شوند و علامت نمی‌خورند. با پاک کردن متن فراموش می‌شود."><input type="checkbox" id="colloq" aria-label="کل متن محاوره‌ای است؛ واژه‌های محاوره‌ای علامت نمی‌خورند"><span>محاوره‌ای</span></label>
+    </div>
+    <div class="editor" id="editor">
+      <div id="text" class="text" dir="rtl" role="textbox" aria-multiline="true" contenteditable="true" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="متن برای بررسی" data-placeholder="متن فارسی را اینجا بنویسید یا بچسبانید…"></div>
+      <div class="loading indeterminate" id="loading" aria-hidden="true" hidden><div class="loading-card" role="progressbar" aria-label="در حال آماده‌سازی واج‌بان"><span class="loading-text">در حال آماده‌سازی واج‌بان…</span><span class="loading-track"><span class="loading-bar" id="loading-bar"></span></span></div></div>
+    </div>
+    <div class="status-row">
+      <p class="status" id="status" role="status"></p>
+    </div>
+    <details class="changes" id="changes" hidden>
+      <summary>چه چیزهایی عوض شد</summary>
+      <ol></ol>
+    </details>
+    <div class="options">
+      <label class="opt opt-check"><input type="checkbox" id="show-zwnj"><span>نمایش نیم‌فاصله‌ها</span></label>
+      <div class="opt-group">
+        <label class="opt" title="«ها»ی جمع پیوسته («کتابها») یا جدا («کتاب‌ها»): فقط جاهای الزامی، پیشنهاد جدانویسی، یا همیشه جدا"><span>«ها»ی جمع</span>
+          <select id="plural-mode" aria-describedby="plural-help">
+            <option value="required-only">فقط جاهای الزامی</option>
+            <option value="recommended" selected>پیشنهاد جدانویسی</option>
+            <option value="apart">همیشه جدا</option>
+          </select>
+        </label>
+        <p class="opt-help" id="plural-help" aria-live="polite"></p>
+      </div>
+    </div>
+    <details class="style-rules" id="style-rules">
+      <summary>ویرایش زبانی <span class="style-hint">پیشنهاد، و غلط‌های قطعی؛ در متن رسمی</span></summary>
+      <p class="style-note">بیشترشان توصیه‌های رایج ویراستاران‌اند، نه قاعدۀ دستور خط: آبی‌اند (پیشنهاد) و خودکار جایگزین نمی‌شوند. آنچه کتاب‌های ویرایش در هر بافتی غلط می‌دانند («با این وجود»، «مثمر ثمر») قرمز است و با «درست‌کن» درست می‌شود. هر کدام را می‌شود خاموش کرد.</p>
+      <div class="style-grid">
+        <label><input type="checkbox" data-rule="redundant-verbs" checked> فعل زائد <small>«می‌باشد»، «مورد بررسی قرار گرفت»</small></label>
+        <label><input type="checkbox" data-rule="arabic-plurals" checked> جمع عربی <small>«اساتید»، «مسئولین»، «اقشار»</small></label>
+        <label><input type="checkbox" data-rule="prepositions" checked> حرف اضافه <small>«جهت اطلاع»، «توسط» در مجهول</small></label>
+        <label><input type="checkbox" data-rule="calques" checked> ترجمه‌زدگی <small>«در رابطه با»، «به چالش کشیدن»، «آتش گشودن»</small></label>
+        <label><input type="checkbox" data-rule="redundancy" checked> حشو <small>«بازگشت مجدد»، «سایر … دیگر»، «در سن … سالگی»</small></label>
+        <label><input type="checkbox" data-rule="repeated-words" checked> تکرار <small>«را را»، «و و»</small></label>
+        <label><input type="checkbox" data-rule="long-sentences" checked> جملۀ بلند <small>بیش از ۴۰ کلمه، «که»ی پی‌درپی</small></label>
+        <label><input type="checkbox" data-rule="ra-placement" checked> جای «را» <small>«کتابی که خواندی را» ← «کتابی را که خواندی»</small></label>
+        <label><input type="checkbox" data-rule="comma-before-va" checked> ویرگول پیش از «و» <small>«رفتم، و گل بردم»</small></label>
+        <label><input type="checkbox" data-rule="word-choice" checked> واژه‌گزینی <small>«جنگ اول جهانی»، «قرون وسطی»، «درب»، «ضمناً»، «مربوطه»</small></label>
+        <label><input type="checkbox" data-rule="phrases" checked> تعبیر نادرست <small>«اگرچه … اما»، «آنچه که»، «با این وجود»، «غیرقابل انکار»، «فراری دادن»</small></label>
+      </div>
+    </details>
+  </main>
+
+  <footer class="foot">
+    <a href="/about">دربارۀ واج‌بان، منابع و مجوزها</a>
+    <span class="foot-end">
+      <span class="ver">نسخۀ {{VERSION}}</span>
+      <button type="button" class="icon-btn icon-btn-small" id="theme" title="حالت تیره/روشن" aria-label="حالت تیره/روشن"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+    </span>
+    <details class="reports-panel" id="reports-panel" hidden>
+      <summary>گزارش‌های «پیشنهاد غلط» (<span id="reports-count">بارگذاری با باز کردن</span>)</summary>
+      <p>فقط شما و ویراستاران این صفحه این بخش را می‌بینید.</p>
+      <ol class="reports-list" id="reports-list"></ol>
+    </details>
+  </footer>
+
+  <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
+    <form method="dialog">
+      <h2 id="report-title">این پیشنهاد غلط است</h2>
+      <p class="report-intro">این گزارش به بهتر شدن قاعده‌ها کمک می‌کند. این‌ها فرستاده می‌شود:</p>
+      <dl class="report-preview" id="report-preview"></dl>
+      <label>چرا غلط است؟ شکل درست چیست؟ (اختیاری)
+        <textarea id="report-comment" maxlength="1000"></textarea>
+      </label>
+      <p class="report-note" id="report-note"></p>
+      <p class="report-result" id="report-result" role="status"></p>
+      <div class="toolbar">
+        <button type="submit" class="btn" id="report-send">فرستادن گزارش</button>
+        <button type="submit" class="btn btn-quiet" value="cancel" formnovalidate>انصراف</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+
+<div class="pop" id="popover" role="dialog" aria-label="توضیح ایراد" hidden></div>
+
+<script>
+  // 1.6.16: while app.js (≈5 MB raw, 1 MB over the wire) comes, the editor is veiled with a moving bar; app.ts lifts the
+  // veil after its first check (window.vajbanLoad.finish). app.js stays a plain deferred script: the browser compiles it
+  // while it downloads (counting its bytes with fetch made the first check about a second later). The veil shows only if
+  // app.js is still on its way after 300 ms: from the cache it never shows. The lexicon is not waited for.
+  (function () {
+    var L = (window.vajbanLoad = { done: false });
+    var box = document.getElementById("loading");
+    var timer = setTimeout(function () {
+      var e = performance.getEntriesByType && performance.getEntriesByType("resource").filter(function (r) { return /\/app\.js/.test(r.name); })[0];
+      if (!L.done && !(e && e.responseEnd > 0)) box.hidden = false;
+    }, 300);
+    L.finish = function () {
+      L.done = true; clearTimeout(timer);
+      if (box.hidden) return;
+      box.classList.add("fade"); setTimeout(function () { box.hidden = true; }, 400);
+    };
+    // 1.6.18: app.js did not load, or failed as it started: the veil goes and a line says so (it stayed for good)
+    L.fail = function () {
+      if (L.done) return;
+      L.finish();
+      var st = document.getElementById("status");
+      if (st) st.textContent = "واج‌بان بار نشد؛ صفحه را دوباره باز کنید.";
+    };
+    var fromApp = function (s) { return /\/app\.js(?:[?#]|$)/.test(s || ""); };
+    window.addEventListener("error", function (e) {
+      var t = e.target;
+      // a script that could not be fetched (capture: the error of an element does not bubble)
+      if (t && t.tagName === "SCRIPT" && fromApp(t.src)) L.fail();
+      // a script that threw while it ran
+      else if (fromApp(e.filename)) L.fail();
+    }, true);
+  })();
+</script>

@@ -5,7 +5,8 @@
  * نزدیک است: «طایقه» ← «طایفه»، «مشمل» ← «مشتمل»؛ یا دو کلمۀ چسبیده:
  * «درکانادا» ← «در کانادا» (از ۱.۵.۰ فقط نامزدی که از معیار کیفیت بگذرد: util/speller.ts؛ از ۱.۶.۴
  * بی نامزد، علامتی نیست، و کنار نام هم نه: nameContext؛ و شکل گفتاری «چمدون» غلط تایپی نیست:
- * util/colloquial.ts). فقط پیشنهاد، بدون اصلاح خودکار: نام‌های خاص و
+ * util/colloquial.ts؛ از ۱.۸.۰ کلمه‌ای که به هیچ کلمۀ فارسی شبیه نیست، مثل «الصالرتنر»، کارت آبی بی‌پیشنهاد
+ * می‌گیرد: strange). فقط پیشنهاد، بدون اصلاح خودکار: نام‌های خاص و
  * کلمه‌های تازه هم در واژه‌نامه نیستند. واژه‌نامه: شکل‌هایی که دست‌کم سه
  * بار در ویکی‌پدیای فارسی آمده‌اند، به‌اضافۀ Hazm و فرهنگ املایی
  * (scripts/spelling/).
@@ -13,7 +14,7 @@
 import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText } from "../util/pattern-rule";
 import { START, END, LETTER, ZWNJ } from "../util/persian";
-import { spellingCheck, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
+import { spellingCheck, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
 import { spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
@@ -96,7 +97,7 @@ const PERSIAN_WORD = new RegExp(`^${LETTER}[${"\\u0621-\\u063A\\u0641-\\u064A\\u
  * its Latin spelling in the same clause («جاثی، معادل انگلیسی Hercules») or an Arabic «ال…» word
  * («نیاطی القلب»).
  */
-function nameContext(input: string, start: number, end: number): boolean {
+function nameContext(input: string, start: number, end: number, neighbours = true): boolean {
     const SEP = /[\s«»"'()\[\]،,:؛.!?؟\-–]+/;
     const beforeWords = input.slice(Math.max(0, start - 60), start).split(SEP).filter(Boolean);
     const afterWords = input.slice(end, end + 60).split(SEP).filter(Boolean);
@@ -120,6 +121,7 @@ function nameContext(input: string, start: number, end: number): boolean {
     if (/[A-Za-z]{3}/.test(clause.split(/[«»"]/)[0])) return true;
     if (/^ال.{3,}/.test(afterWords[0] ?? "")) return true;
     // (a word the lexicon has not, or has seen under eight times: «کوره‌چیکا»)
+    if (!neighbours) return false;
     const unknown = (x: string) => PERSIAN_WORD.test(x) && (corpusBucket(x) ?? 0) < 3 && !spoken(x) && !knownish(x);
     const item = (ws: string[]) => (ws[0] === "و" ? ws[1] ?? "" : ws[0] ?? "");
     if (unknown(item([...beforeWords].reverse())) || unknown(item(afterWords))) return true;
@@ -181,6 +183,56 @@ function surelyName(input: string, start: number, end: number): boolean {
     return /[«"(]\s*$/.test(input.slice(Math.max(0, start - 2), start)) && /^\s*[»")]/.test(input.slice(end, end + 2));
 }
 
+const ARABIC_WORDS = new Set("فی الی إلی إلى علی على عن الذی الذین الذين التی هذا هذه إن قال لعل ثم لکم لهم علیه اللهم الا إلا یا انا إنا انما إنما رب ربهم ربنا الله".split(" "));
+const AZERI_WORDS = new Set("بیر ایله اولان ایدی اولوب اوچون اولاراق دئیل دیر کیمی سونرا بیزیم سیزین اونلار اونون ایچین تورکجه ایکی یاشاسین لار لاری لری دن اوز بو له لیک قارشی اونجه اولکه واردیر".split(" "));
+const PERSIAN_AL = new Set("البته الان الآن الکی الگو الگوی الهام الکترونیک الکترونیکی الماس الهی الا".split(" "));
+/**
+ * The words of another language around a word (1.8.0): Arabic (its own letters and marks, its particles, two «ال» words),
+ * Azerbaijani (its function words) or Kurdish (words ending in «ه‌»). Such a word is no Persian word typed wrong.
+ */
+function foreignAround(input: string, start: number, end: number): boolean {
+    const around = input.slice(Math.max(0, start - 60), start) + " " + input.slice(end, end + 40);
+    if (/[ةىأإؤۆێەڵڕ\u064C-\u0652]/.test(around)) return true;
+    const ws = around.split(/[\s«»"'()\[\]،,:؛.!?؟]+/).map((x) => x.replace(/ي/g, "ی").replace(/ك/g, "ک"));
+    if (ws.some((x) => ARABIC_WORDS.has(x) || AZERI_WORDS.has(x))) return true;
+    if (ws.filter((x) => /^[وفب]?ال../.test(x) && !PERSIAN_AL.has(x)).length >= 2) return true;
+    return ws.filter((x) => /ه\u200c$/.test(x)).length >= 2;
+}
+
+/** An Arabic word with the article, or run into it: «الملعونه»، «مناالذله» (what follows «ال» a word the checker accepts). */
+function arabicArticle(w: string): boolean {
+    for (let i = w.indexOf("ال"); i >= 0; i = w.indexOf("ال", i + 1)) {
+        const rest = w.slice(i + 2);
+        if (rest.length >= 3 && (i === 0 || accepted(w.slice(0, i))) && accepted(rest)) return true;
+    }
+    return false;
+}
+
+/** The most surprising three letters of a word that gets the blue card, in bits (speller's strangeness). */
+export const STRANGE = 24;
+/**
+ * A word nothing accounts for that looks like no Persian word (1.8.0, the owner: «الصالرتنر»): a blue card without a
+ * replacement. A word of six letters at least that the checker cannot account for or guess (unaccounted), its most
+ * surprising three letters for a letter model of the lexicon over STRANGE; not an Arabic form («…وا»، a letter of
+ * Arabic's own), not a verb with «می» (a spoken form), not beside a name or in a sentence of another language.
+ */
+function strange(m: RegExpExecArray): { message: string; kind: "suggestion"; fix: false } | null {
+    const w = m[0];
+    if (!unaccounted(w) || /[ءأإؤئ]/.test(w) || /وا$|^ن?می/.test(w) || arabicArticle(w)) return null;
+    const start = m.index;
+    const end = m.index + w.length;
+    // a name by what is around it (but not for the unknown words around it: the owner's «کمل الصالرتنر گنم»)
+    if (nameContext(m.input, start, end, false) || surelyName(m.input, start, end) || foreignAround(m.input, start, end)) return null;
+    // a byline («نویسنده : سیدسعیدبهروزجزین»), a word glossed in parentheses («اوشکارش‌دوهتیر (؛ زادهٔ ۱۹۵۰)») or
+    // a place («خژچانکا یک روستا در لهستان است»)
+    if (/(?:نویسنده|نوشتۀ|نوشته‌ی|توسط|کاربر)\s*:?\s*$/.test(m.input.slice(Math.max(0, start - 20), start))) return null;
+    if (/^\s*(?:\(|(?:،\s*)?(?:یک\s+)?(?:روستا|شهر|شهرستان|بخش|دهستان|ایستگاه|منطقه)(?![\p{L}]))/u.test(m.input.slice(end, end + 30))) return null;
+    const prevWord = tail1(m.input, start, /\s/, /[\p{L}\u200c]/u).match(/([\p{L}\u200c]+)\s+$/u)?.[1] ?? "";
+    if (prevWord && (isKnown(prevWord + w) || isKnown(prevWord + ZWNJ + w))) return null;
+    if (strangeness(w) < STRANGE) return null;
+    return { message: `«${w}» در واژه‌نامه نیست و شبیه هیچ واژۀ فارسی‌ای نیست؛ درست نوشته شده؟`, kind: "suggestion", fix: false };
+}
+
 const SOURCE = "غلط‌یاب (واژه‌نامۀ ساخته‌شده از ویکی‌پدیای فارسی؛ در دستور خط نیامده)";
 
 export default createPatternRule(() => ({
@@ -223,8 +275,9 @@ export default createPatternRule(() => ({
                 if (closed && spellingReady() && !accepted(m[0])) return { message: `«${m[0]}» در واژه‌نامه نیست؛ شاید «${closed}»`, replacement: closed, alternatives: [], fix: false };
                 const r = spellingCheck(m[0], inSpoken);
                 // a word with nothing convincing to offer gets no card (1.6.4: «در واژه‌نامه نیست» alone was
-                // right on 24 of 135 judged cards, 1 of 86 on Wikipedia: names, loanwords, spoken forms)
-                if (!r || "note" in r) return null;
+                // right on 24 of 135 judged cards, 1 of 86 on Wikipedia: names, loanwords, spoken forms), unless it
+                // looks like no Persian word at all (1.8.0: a blue card, strange)
+                if (!r || "note" in r) return strange(m);
                 const s = [...new Set(r.suggestions.map(written).filter((x): x is string => !!x && x !== m[0]))];
                 if (!s.length) return null;
                 // «را» after a word only: «موسیقی، راکرهای مرد» is no «را» (1.6.5)

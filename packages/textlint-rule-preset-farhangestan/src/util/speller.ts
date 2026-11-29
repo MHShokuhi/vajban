@@ -416,6 +416,100 @@ export function spokenInflection(w: string, loose = false, depth = 2): boolean {
     }
     return false;
 }
+/**
+ * A word nothing the checker knows accounts for (1.8.0): not in the lexicon or the word lists, not a known word with
+ * affixes, a verb form, a name, a word the blogs and forums use or a spoken form. Persian letters only (a letter of
+ * another script or a digit beside it: the rule leaves the word alone); `MIN_STRANGE` letters at least.
+ */
+export function unaccounted(raw: string): boolean {
+    const L = lex();
+    if (!L || L.size === 0 || raw.length > MAX_WORD) return false;
+    const word = normalize(raw);
+    const sk = skeleton(word);
+    if (sk.length < MIN_STRANGE || ![...sk].every((c) => ALPHABET.includes(c))) return false;
+    if (L.has(sk) || isKnown(word) || isKnown(sk) || ACCEPT.has(sk) || NAMES.has(sk) || LISTED.has(sk) || verbForm(sk)) return false;
+    return !accepted(word) && !spokenInflection(sk, true) && !wordsRunTogether(sk, L, 2);
+}
+export const MIN_STRANGE = 6;
+/**
+ * Two or three words of the lexicon (seen eight times at least) run together: «گزارشخبرگزاری»، «اسکندرشهر». The checker
+ * offers no split of two nouns (1.6.4: names and compounds); the letter model would find their seam strange (1.8.0).
+ */
+function wordsRunTogether(w: string, L: Map<string, number>, more: number): boolean {
+    if (w.length >= 2 && (L.get(w) ?? -1) >= 3) return true;
+    if (more === 0) return false;
+    for (let i = 2; i <= w.length - 2; i++) if ((L.get(w.slice(0, i)) ?? -1) >= 3 && wordsRunTogether(w.slice(i), L, more - 1)) return true;
+    return false;
+}
+
+/**
+ * How unlike a Persian word a word looks (1.8.0): a letter model of the lexicon's words (each form once; a letter after the
+ * four before it, with the shorter contexts mixed in), and the most surprising run of three letters, in bits. The words of
+ * the lexicon score up to about 15 («شوارتزنگر» 11, «پیتزافروشی» 11), a word typed at random far more («الصالرتنر» 25).
+ * Built on first use from the loaded lexicon: every n-gram of up to five letters, packed in a number and sorted.
+ */
+const ORDER = 5;
+let letterModel: { sym: Map<string, number>; grams: Uint32Array[]; total: number } | null = null;
+function buildLetterModel(L: Map<string, number>): NonNullable<typeof letterModel> {
+    const sym = new Map<string, number>([["^", 1], ["$", 2]]);
+    const code = (c: string) => {
+        let v = sym.get(c);
+        if (v === undefined) sym.set(c, (v = Math.min(sym.size + 1, 63)));
+        return v;
+    };
+    let total = 0;
+    for (const w of L.keys()) total += w.length + 2;
+    const grams = Array.from({ length: ORDER }, () => new Uint32Array(total));
+    const fill = new Array<number>(ORDER).fill(0);
+    for (const w of L.keys()) {
+        const cs = [1, ...Array.from(w, code), 2];
+        for (let i = 0; i < cs.length; i++) {
+            let k = 0;
+            for (let n = 0; n < ORDER && i + n < cs.length; n++) {
+                k = k * 64 + cs[i + n];
+                grams[n][fill[n]++] = k;
+            }
+        }
+    }
+    return { sym, grams: grams.map((g, n) => g.subarray(0, fill[n]).sort()), total: fill[0] };
+}
+/** How many times the n-gram `k` (packed, n letters) is in the lexicon's words. */
+function gramCount(g: Uint32Array, k: number): number {
+    const bound = (upper: boolean) => {
+        let lo = 0;
+        let hi = g.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (g[mid] < k || (upper && g[mid] === k)) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    };
+    return bound(true) - bound(false);
+}
+export function strangeness(raw: string): number {
+    const L = lex();
+    if (!L || L.size === 0) return 0;
+    const M = (letterModel ??= buildLetterModel(L));
+    const cs = [1, ...Array.from(skeleton(normalize(raw)), (c) => M.sym.get(c) ?? 63), 2];
+    // P(letter i | the n - 1 before it): the n-gram's share of its context's count, mixed with the shorter context's
+    // estimate by the context's count (a context seen twice is trusted half)
+    const p = (i: number, n: number): number => {
+        if (n === 1) return (gramCount(M.grams[0], cs[i]) + 1) / (M.total + 64);
+        let h = 0;
+        for (let j = i - n + 1; j < i; j++) h = h * 64 + cs[j];
+        const low = p(i, n - 1);
+        const t = gramCount(M.grams[n - 2], h);
+        if (!t) return low;
+        const l = t / (t + 2);
+        return (l * gramCount(M.grams[n - 1], h * 64 + cs[i])) / t + (1 - l) * low;
+    };
+    const bits = cs.slice(1).map((_, k) => -Math.log2(p(k + 1, Math.min(ORDER, k + 2))));
+    let most = 0;
+    for (let i = 0; i + 3 <= bits.length; i++) most = Math.max(most, bits[i] + bits[i + 1] + bits[i + 2]);
+    return most;
+}
+
 /** Present stems as they are said («ذار»، «نداز»، «تون»، «گ»). */
 const SPOKEN_STEMS_SAID = new Set(["ذار", "زار", "ذاشت", "نداز", "تون", "تونست", "دون", "دونست", "خون", "خوند", "مون", "موند", "رسون", "شین", "گیر", "اومد", "یومد", "ومد", "خوا", "ری", "ذا", "یار", "یاورد"]);
 

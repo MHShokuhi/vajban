@@ -17,3 +17,15 @@ new TextLintTester().run("word-choice", rule, {
         fix("قطعاً می‌آید.", "به‌طور قطع می‌آید.")
     ]
 });
+
+// 1.8.0 (the owner): the «مربوطه» card also names «مربوط به …»; the replacement stays «مربوط»
+new TextLintTester().run("word-choice: «مربوطه» (1.8.0)", rule, {
+    valid: [],
+    invalid: [
+        {
+            text: "رئیس مربوطه آمد.",
+            output: "رئیس مربوط آمد.",
+            errors: [{ message: "«مربوطه» صفت مؤنث عربی است و فارسی مذکر و مؤنث ندارد: «مربوط» (یا «مربوط به …») (غلط ننویسیم، ابوالحسن نجفی، ص ۳۴۴)" }]
+        }
+    ]
+});

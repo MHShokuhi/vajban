@@ -1,0 +1,180 @@
+/**
+ * واج‌بان (vajban): a Persian orthography checker. The engine of https://vajban.com, run locally: the same rules,
+ * severities, merging and conflict handling as the site, and the same Persian messages.
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * How sure the finding is, as the colour of its card on the site:
+ * - `"error"` (red): the book (دستور خطّ فارسی, فرهنگ املایی, or an editing book) says it is wrong;
+ * - `"warning"` (yellow): it may be wrong; the writer judges (a model's guess, a possible typo, a reading);
+ * - `"suggestion"` (blue): a recommendation, not an error.
+ */
+export type Severity = "error" | "warning" | "suggestion";
+
+/** One finding: one card on the site. */
+export interface Issue {
+    /** Start of the flagged span in the text (UTF-16 offset, inclusive). */
+    start: number;
+    /** End of the flagged span (UTF-16 offset, exclusive). */
+    end: number;
+    /** The flagged span, `text.slice(start, end)`: the word or words the finding is about. */
+    text: string;
+    /** red, yellow or blue on the site. */
+    severity: Severity;
+    /** The explanation, in Persian, as the site shows it. */
+    message: string;
+    /** The rule that reported it, e.g. `"normalize-characters"`, `"plural-ha"`, `"spelling"`, `"phrases"`. */
+    rule: string;
+    /**
+     * The citation, in Persian: the book and page the rule follows (e.g. «دستور خط، ص ۲۷»), or a note that it is a
+     * convention the book does not have. Several sources are joined with `" | "`. Empty if none.
+     */
+    source: string;
+    /**
+     * What the span can be replaced with: each is a complete replacement for `text` (one button each on the site).
+     * Empty for a finding without a fix. A red finding with several replacements is a choice (the site's «درست‌کن»
+     * never makes it).
+     */
+    replacements: string[];
+    /**
+     * True if the site makes this fix silently while typing or on paste («اصلاح خودکار ایرادهای تایپی»: wrong
+     * spaces and half-spaces, Arabic «ي/ك», invisible characters, Latin punctuation, and errors that are wrong in
+     * every context, such as «بخصوص» → «به‌خصوص»).
+     */
+    auto: boolean;
+    /** A statistical model's confidence in percent, when the finding is a model's guess (the site's meter). */
+    confidence?: number;
+}
+
+/** «ها»ی جمع, the site's menu: */
+export type PluralMode =
+    /** only where the book requires «‌ها» apart: «خانهها» → «خانه‌ها» («کتابها» and «کتاب‌ها» are both left alone). */
+    | "required-only"
+    /** the default: as above, and joined «کتابها» gets a blue recommendation «کتاب‌ها». */
+    | "recommended"
+    /** always apart: joined «ها» is fixed, as a typing fix. */
+    | "apart";
+
+/** The language-editing rules (ویرایش زبانی), as the site lists them. */
+export type EditingRule =
+    /** فعل زائد: «می‌باشد»، «مورد بررسی قرار گرفت» */
+    | "redundant-verbs"
+    /** جمع عربی: «اساتید»، «مسئولین»، «اقشار» */
+    | "arabic-plurals"
+    /** حرف اضافه: «جهت اطلاع»، «توسط» در مجهول */
+    | "prepositions"
+    /** ترجمه‌زدگی: «در رابطه با»، «به چالش کشیدن» */
+    | "calques"
+    /** حشو: «بازگشت مجدد»، «سایر … دیگر» */
+    | "redundancy"
+    /** تکرار: «را را»، «و و» */
+    | "repeated-words"
+    /** جملۀ بلند: more than 40 words, chains of «که» */
+    | "long-sentences"
+    /** جای «را»: «کتابی که خواندی را» ← «کتابی را که خواندی» */
+    | "ra-placement"
+    /** ویرگول پیش از «و» */
+    | "comma-before-va"
+    /** واژه‌گزینی: «جنگ اول جهانی»، «درب»، «ضمناً» */
+    | "word-choice"
+    /** تعبیر نادرست: «با این وجود»، «آنچه که»، «غیرقابل انکار» */
+    | "phrases";
+
+/** The settings of the site. Every option defaults to the site's default. */
+export interface CheckOptions {
+    /** «ها»ی جمع. Default `"recommended"`. */
+    plural?: PluralMode;
+    /**
+     * «کل متن محاوره‌ای است» (the site's «محاوره‌ای» toggle): spoken words are correct everywhere, so no card asks to
+     * write them out and words of the colloquial bank get no spelling or ezafe guess. Default `false`.
+     */
+    colloquial?: boolean;
+    /**
+     * ویرایش زبانی (language editing, applied to written sentences only): `true` for every rule (the default), `false`
+     * for none, or an object to turn single rules off, e.g. `{ "long-sentences": false }` (rules not named stay on).
+     */
+    editing?: boolean | Partial<Record<EditingRule, boolean>>;
+    /**
+     * The register. `"auto"` (the default, and what the site always does) finds it per sentence and quotation: a spoken
+     * sentence gets the rules of colloquial writing (اصول شکسته‌نویسی), a written one the rest. `"formal"` or `"spoken"`
+     * takes the whole text as one register.
+     */
+    register?: "auto" | "formal" | "spoken";
+}
+
+/** Options of {@link fix}: the settings, and what to fix. */
+export interface FixOptions extends CheckOptions {
+    /**
+     * What to fix:
+     * - `"certain"` (the default): what the site's «درست‌کن» makes after a paste: the silent typing fixes, then every
+     *   certain red fix, never a card with two answers, never a yellow or blue one;
+     * - `"auto"`: only the silent typing fixes.
+     */
+    level?: "auto" | "certain";
+    /**
+     * Also write every number in Persian digits, as the site's «همۀ عددها» → «بله» (versions, addresses, times and
+     * codes stay as they are). Default `false`: the site only recommends it.
+     */
+    digits?: boolean;
+}
+
+/** The result of {@link fix}. */
+export interface FixResult {
+    /** The fixed text. */
+    text: string;
+    /**
+     * The fixes made, in the order they were made. Each issue's `start`/`end` refer to the text as it was just before
+     * that fix (the input with the earlier fixes made), so applying them one after another, replacing
+     * `text.slice(start, end)` with `replacements[0]`, gives `text`.
+     */
+    applied: Issue[];
+}
+
+/**
+ * Check Persian text. Everything runs locally; nothing is sent anywhere.
+ *
+ * Text is checked as given: the site sees only `"\n"` line breaks, so convert `"\r\n"` first for identical results.
+ *
+ * @param text The text to check.
+ * @param options The site's settings; each defaults to the site's default.
+ * @returns The findings, in text order: every card the site shows (with «اصلاح خودکار» on, the site makes the ones
+ *   marked `auto` silently instead of showing them).
+ * @throws {TypeError} If `text` is not a string or an option is not valid.
+ *
+ * @example
+ * ```js
+ * const issues = await check("او ميرود و کتاب ها را مي خواند.");
+ * // [{ start: 3, end: 8, text: "ميرود", severity: "error", replacements: ["میرود"], auto: true, ... }, ...]
+ * ```
+ */
+export declare function check(text: string, options?: CheckOptions): Promise<Issue[]>;
+
+/**
+ * Fix Persian text as the site's «درست‌کن» does: the certain fixes only (or, with `level: "auto"`, the silent typing
+ * fixes only). Runs locally.
+ *
+ * @param text The text to fix.
+ * @param options The site's settings, and what to fix.
+ * @throws {TypeError} If `text` is not a string or an option is not valid.
+ *
+ * @example
+ * ```js
+ * const { text } = await fix("او ميرود و کتاب ها را مي خواند.");
+ * // "او می‌رود و کتاب‌ها را می‌خواند."
+ * ```
+ */
+export declare function fix(text: string, options?: FixOptions): Promise<FixResult>;
+
+/**
+ * Load the rules and the spelling lexicon now. Optional: {@link check} and {@link fix} wait for it themselves; call it
+ * early to take the loading time (under a second) out of the first check.
+ */
+export declare function ready(): Promise<void>;
+
+/** The language-editing rules, in the site's order (the keys of {@link CheckOptions.editing}). */
+export declare const editingRules: readonly EditingRule[];
+
+/** The version of this package, which is the version of vajban.com whose results it gives. */
+export declare const version: string;

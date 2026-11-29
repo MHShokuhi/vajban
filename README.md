@@ -18,6 +18,7 @@
 | [`textlint-rule-preset-farhangestan`](packages/textlint-rule-preset-farhangestan) | در حال ساخت | قواعد املای رسمی (دستور خط فرهنگستان) برای [textlint](https://textlint.org) |
 | [`textlint-rule-preset-shekaste`](packages/textlint-rule-preset-shekaste) | در حال ساخت | شکسته‌نویسی در گفت‌وگوی داستان، بر پایهٔ *اصول شکسته‌نویسی* (علی صلح‌جو) |
 | [`textlint-rule-preset-virayesh`](packages/textlint-rule-preset-virayesh) | آزمایشی | ویرایش زبانی (فعل زائد، جمع عربی، ترجمه‌زدگی، حشو، تکرار، جملهٔ بلند)؛ فقط پیشنهاد، توصیهٔ ویراستاران نه دستور خط |
+| [`vajban`](packages/vajban) | آماده (منتشرنشده) | بستهٔ npm و خط فرمان `vajban`: موتور همین سایت در Node.js، با همان نتیجه‌ها (`check`، `fix`) |
 | [`web`](packages/web) | آزمایشی | صفحه‌ای که همهٔ قواعد را در مرورگر اجرا می‌کند: متن را بگذارید، پیشنهادها را ببینید و بپذیرید |
 
 ## معماری

@@ -149,6 +149,13 @@
     .toolbar { flex-wrap: nowrap; gap: 4px; width: 100%; justify-content: space-between; }
     .toolbar .btn { padding: var(--pill-shift) 14px 0; flex: 1 1 auto; max-width: 120px; }
   }
+  /* 1.7.1: a text with nothing to mark says so in a short green box, as the automatic fixes' notice */
+  .summary.clean {
+    flex: 1 1 100%; gap: 8px; padding: 8px 10px 8px 8px; border-radius: 14px; background: var(--ok-soft); color: var(--ok);
+    border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); font-weight: 500;
+  }
+  .summary.clean .autofix-icon { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: var(--paper); }
+  .summary:empty { display: none; }
   .status-row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; min-height: 1.4em; }
   .status { color: var(--ok); font-size: 0.85rem; margin: 0; }
   /* 1.6.15: the notice of an automatic batch, at the top of the sheet (the owner: «تو چشم باشه»); stays until the next edit */
@@ -226,12 +233,12 @@
   .editor:focus-within { box-shadow: 0 2px 0 -1px var(--lapis); }
   /* 1.6.20 (the owner): a faint tint and a solid line under the word, not a strong highlight */
   .text { text-decoration-skip-ink: none; }
-  .text::highlight(vb-red) { background-color: rgb(235 70 70 / 0.10); text-decoration: underline 2px rgb(220 55 55); text-underline-offset: 6px; color: inherit; }
-  .text::highlight(vb-yellow) { background-color: rgb(240 180 0 / 0.12); text-decoration: underline 2px rgb(225 160 0); text-underline-offset: 6px; color: inherit; }
-  .text::highlight(vb-blue) { background-color: rgb(95 115 255 / 0.10); text-decoration: underline 2px rgb(95 105 240); text-underline-offset: 6px; color: inherit; }
-  .text::highlight(vb-red-open) { background-color: rgb(235 70 70 / 0.22); text-decoration: underline 3px rgb(210 40 40); text-underline-offset: 6px; color: inherit; }
-  .text::highlight(vb-yellow-open) { background-color: rgb(240 180 0 / 0.26); text-decoration: underline 3px rgb(215 145 0); text-underline-offset: 6px; color: inherit; }
-  .text::highlight(vb-blue-open) { background-color: rgb(95 115 255 / 0.22); text-decoration: underline 3px rgb(75 85 230); text-underline-offset: 6px; color: inherit; }
+  .text::highlight(vb-red) { background-color: rgb(235 70 70 / 0.10); text-decoration: underline 2px rgb(220 55 55); text-underline-offset: 8px; color: inherit; }
+  .text::highlight(vb-yellow) { background-color: rgb(240 180 0 / 0.12); text-decoration: underline 2px rgb(225 160 0); text-underline-offset: 8px; color: inherit; }
+  .text::highlight(vb-blue) { background-color: rgb(95 115 255 / 0.10); text-decoration: underline 2px rgb(95 105 240); text-underline-offset: 8px; color: inherit; }
+  .text::highlight(vb-red-open) { background-color: rgb(235 70 70 / 0.22); text-decoration: underline 3px rgb(210 40 40); text-underline-offset: 8px; color: inherit; }
+  .text::highlight(vb-yellow-open) { background-color: rgb(240 180 0 / 0.26); text-decoration: underline 3px rgb(215 145 0); text-underline-offset: 8px; color: inherit; }
+  .text::highlight(vb-blue-open) { background-color: rgb(95 115 255 / 0.22); text-decoration: underline 3px rgb(75 85 230); text-underline-offset: 8px; color: inherit; }
   .text::highlight(vb-zwnj) { text-decoration: underline 2px #5f6549; text-underline-offset: 12px; }
   /* a note about the whole sentence («جملۀ بلند»): a dotted line under it, not a word's highlight */
   .text::highlight(vb-sentence) { text-decoration: underline dotted 2px rgb(50 120 240 / 0.7); text-underline-offset: 9px; }

@@ -671,11 +671,16 @@ function buildCards(text: string) {
     const blue = spans.filter((sp) => !sp.red && sp.blue).length;
     const yellow = spans.length - red - blue;
     const fa = (n: number) => n.toLocaleString("fa-IR");
+    // 1.7.1 (the owner): nothing while the box is empty; a short green box when the text has nothing to mark
+    const clean = spans.length === 0 && text.trim() !== "" && autoNote.hidden === true;
+    summary.classList.toggle("clean", clean);
     summary.innerHTML =
         spans.length === 0
-            ? autoNote.hidden
-                ? "ایرادی پیدا نشد. متن با قواعدی که این ابزار می‌شناسد سازگار است."
-                : "ایراد دیگری نماند."
+            ? text.trim() === ""
+                ? ""
+                : autoNote.hidden
+                  ? `<span class="autofix-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>ایرادی پیدا نشد`
+                  : "ایراد دیگری نماند."
             : `<span>${fa(spans.length)} واژه یا عبارت</span>` +
               `<span class="key"><span class="swatch swatch-red"></span>${fa(red)} غلط قطعی</span>` +
               `<span class="key"><span class="swatch swatch-yellow"></span>${fa(yellow)} شاید غلط</span>` +
@@ -831,6 +836,7 @@ async function check(): Promise<boolean> {
         closePopover();
         clearMarks();
         summary.textContent = "";
+        summary.classList.remove("clean");
         applyAllBtn.disabled = true;
         reviewBtn.disabled = true;
         status.textContent = "بررسی متن به خطا خورد؛ با ویرایش بعدی دوباره بررسی می‌شود.";

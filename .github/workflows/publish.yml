@@ -1,6 +1,6 @@
 # Publish the npm package `vajban` (packages/vajban) with npm Trusted Publishing (OIDC): no npm token is stored anywhere.
 #
-# Runs only in the public repository NavidBerahmand/vajban-source (never in the private NavidBerahmand/vajban, which has the same file):
+# Runs only in the public repository NavidBerahmand/vajban (never in the private NavidBerahmand/vajban-dev, which has the same file):
 # - on a published GitHub release whose tag is v<version> (e.g. v1.6.20): every test, then `npm publish`, with provenance;
 # - by hand (Actions → "Publish to npm" → Run workflow): the tests and `npm publish --dry-run`; with "first publish" ticked: once only, to put the first
 #   version on npm before a trusted publisher can be set up (npm requires the package to exist). It stages the version
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   test:
-    if: github.repository == 'NavidBerahmand/vajban-source'
+    if: (github.repository == 'NavidBerahmand/vajban' || github.repository == 'NavidBerahmand/Vajban')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -56,7 +56,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.repository == 'NavidBerahmand/vajban-source'
+    if: (github.repository == 'NavidBerahmand/vajban' || github.repository == 'NavidBerahmand/Vajban')
     runs-on: ubuntu-latest
     environment: npm
     permissions:

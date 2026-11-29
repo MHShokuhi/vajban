@@ -16,12 +16,12 @@
   ],
   "homepage": "https://vajban.com",
   "bugs": {
-    "url": "https://github.com/NavidBerahmand/vajban-source/issues",
+    "url": "https://github.com/NavidBerahmand/vajban/issues",
     "email": "Berahmand@gmail.com"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/NavidBerahmand/vajban-source.git",
+    "url": "git+https://github.com/NavidBerahmand/vajban.git",
     "directory": "packages/vajban"
   },
   "license": "PolyForm-Noncommercial-1.0.0",

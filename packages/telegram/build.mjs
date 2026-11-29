@@ -1,7 +1,7 @@
 // Builds tgcloud/lib/vajban.js: the vajban engine (packages/vajban/src/index.ts, the same code as the npm package and the
 // site) as a plain ES module for Telegram Serverless (a V8 isolate: no npm packages, no filesystem, relative .js imports
 // only, and at most 1 MiB per module). Every data file becomes tgcloud/lib/data/<name>.js, which joins string pieces
-// (tgcloud/lib/data/<name>.<n>.js, each well under the limit) and parses them.
+// (tgcloud/lib/data/<name>_<n>.js, each well under the limit) and parses them.
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,8 @@ const PIECE = 600_000; // UTF-8 bytes per piece: the module limit is 1 MiB
 const made = new Set();
 /** tgcloud/lib/data/<name>.js for a JSON file, once; returns its path relative to lib/vajban.js. */
 function dataModule(file) {
-    const name = file.split("/").pop().replace(/\.json$/, "");
+    // module names: letters, digits and «_» only (Serverless refuses dots, e.g. «alef-madd.0»)
+    const name = file.split("/").pop().replace(/\.json$/, "").replace(/[^A-Za-z0-9]/g, "_");
     if (!made.has(name)) {
         made.add(name);
         const text = JSON.stringify(JSON.parse(readFileSync(file, "utf8")));
@@ -30,8 +31,8 @@ function dataModule(file) {
             cur += ch; bytes += b;
         }
         pieces.push(cur);
-        pieces.forEach((p, i) => writeFileSync(join(DATA, `${name}.${i}.js`), `export default ${JSON.stringify(p)};\n`));
-        const imports = pieces.map((_, i) => `import p${i} from "./${name}.${i}.js";`).join("\n");
+        pieces.forEach((p, i) => writeFileSync(join(DATA, `${name}_${i}.js`), `export default ${JSON.stringify(p)};\n`));
+        const imports = pieces.map((_, i) => `import p${i} from "./${name}_${i}.js";`).join("\n");
         writeFileSync(join(DATA, `${name}.js`), `${imports}\nexport default JSON.parse(${pieces.map((_, i) => `p${i}`).join(" + ")});\n`);
     }
     return `./data/${name}.js`;

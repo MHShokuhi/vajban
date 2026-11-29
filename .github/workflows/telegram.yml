@@ -37,4 +37,5 @@ jobs:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
         run: |
           if [ -z "$TGCLOUD_TOKEN" ]; then echo "::error::add the repository secret TGCLOUD_TOKEN first"; exit 1; fi
-          npx -y -p @tgcloud/cli@0.2.0 tgcloud push
+          # a fresh checkout has no sync state, and this repository is the only source of the bot: overwrite it
+          npx -y -p @tgcloud/cli@0.2.0 tgcloud push --force

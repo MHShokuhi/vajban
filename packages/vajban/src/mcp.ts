@@ -171,6 +171,7 @@ async function handle(m: { id?: number | string | null; method?: string; params?
 
 export function serve(): void {
     let buf = "";
+    const pending = new Set<Promise<void>>();
     process.stdin.setEncoding("utf8");
     process.stdin.on("data", (chunk: string) => {
         buf += chunk;
@@ -186,10 +187,16 @@ export function serve(): void {
                 send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } });
                 continue;
             }
-            for (const m of Array.isArray(msg) ? msg : [msg]) void handle(m);
+            for (const m of Array.isArray(msg) ? msg : [msg]) {
+                const job = handle(m).finally(() => pending.delete(job));
+                pending.add(job);
+            }
         }
     });
-    process.stdin.on("end", () => process.exit(0));
+    // the client closed stdin: answer every request already received, then stop
+    process.stdin.on("end", () => {
+        void Promise.allSettled([...pending]).then(() => process.exit(0));
+    });
 }
 
 if (require.main === module) serve();

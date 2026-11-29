@@ -64,3 +64,18 @@ for (const args of [[dist("mcp.cjs")], [dist("cli.cjs"), "mcp"]]) {
         s.close();
     });
 }
+
+test("MCP: a client that sends its requests and closes stdin at once still gets every answer", async () => {
+    const p = spawn(process.execPath, [dist("mcp.cjs")], { stdio: ["pipe", "pipe", "inherit"] });
+    let out = "";
+    p.stdout.setEncoding("utf8");
+    p.stdout.on("data", (c) => (out += c));
+    const done = new Promise((res) => p.on("close", res));
+    p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }) + "\n");
+    p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "fix_persian_text", arguments: { text: "اين كتاب بخصوص خوبه." } } }) + "\n");
+    p.stdin.end();
+    await done;
+    const answers = out.trim().split("\n").map((l) => JSON.parse(l));
+    assert.deepEqual(answers.map((a) => a.id).sort(), [1, 2]);
+    assert.equal(answers.find((a) => a.id === 2).result.structuredContent.text, "این کتاب به‌خصوص خوبه.");
+});

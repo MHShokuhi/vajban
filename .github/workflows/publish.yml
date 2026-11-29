@@ -20,6 +20,10 @@ on:
         description: "First publish only: stage the first version with the NPM_STAGE_TOKEN secret, to approve on npmjs.com"
         type: boolean
         default: false
+      publish:
+        description: "Publish this version now with trusted publishing (as a GitHub release does)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -99,10 +103,10 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Publish (trusted publishing, with provenance)
-        if: steps.version.outputs.published == 'no' && github.event_name == 'release'
+        if: steps.version.outputs.published == 'no' && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish))
         run: npm publish
-      - name: Dry run (run by hand without "first publish")
-        if: github.event_name == 'workflow_dispatch' && !inputs.first_publish
+      - name: Dry run (run by hand without "first publish" or "publish")
+        if: github.event_name == 'workflow_dispatch' && !inputs.first_publish && !inputs.publish
         run: npm publish --dry-run
       - name: First publish (stage with NPM_STAGE_TOKEN, then approve on npmjs.com)
         if: steps.version.outputs.published == 'no' && github.event_name == 'workflow_dispatch' && inputs.first_publish

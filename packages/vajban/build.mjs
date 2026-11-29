@@ -17,7 +17,10 @@ const DICT = at("..", "textlint-rule-preset-farhangestan", "src", "dict");
 const pkg = JSON.parse(readFileSync(at("package.json"), "utf8"));
 const site = JSON.parse(readFileSync(join(WEB, "package.json"), "utf8"));
 // the package gives the results of one version of the site, and carries its number
-if (pkg.version !== site.version) throw new Error(`package.json version ${pkg.version} is not the site's (packages/web: ${site.version})`);
+// the version rule (README): the site and the package share MAJOR.MINOR (the engine); the site's last number counts
+// site-only changes, so the package is x.y.0 (or x.y.z for a fix to the package alone)
+const mm = (v) => v.split(".").slice(0, 2).join(".");
+if (mm(pkg.version) !== mm(site.version)) throw new Error(`package.json version ${pkg.version} and the site's ${site.version} (packages/web) must share MAJOR.MINOR`);
 
 rmSync(at("dist"), { recursive: true, force: true });
 mkdirSync(at("dist", "data"), { recursive: true });

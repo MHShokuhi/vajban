@@ -232,7 +232,8 @@
   .text.is-empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
   .editor:focus-within { box-shadow: 0 2px 0 -1px var(--lapis); }
   /* 1.6.20 (the owner): a faint tint and a solid line under the word, not a strong highlight */
-  .text { text-decoration-skip-ink: none; }
+  /* the underline's distance is set on the box too (1.7.2): Safari ignores text-underline-offset inside ::highlight */
+  .text { text-decoration-skip-ink: none; text-underline-offset: 8px; }
   .text::highlight(vb-red) { background-color: rgb(235 70 70 / 0.10); text-decoration: underline 2px rgb(220 55 55); text-underline-offset: 8px; color: inherit; }
   .text::highlight(vb-yellow) { background-color: rgb(240 180 0 / 0.12); text-decoration: underline 2px rgb(225 160 0); text-underline-offset: 8px; color: inherit; }
   .text::highlight(vb-blue) { background-color: rgb(95 115 255 / 0.10); text-decoration: underline 2px rgb(95 105 240); text-underline-offset: 8px; color: inherit; }

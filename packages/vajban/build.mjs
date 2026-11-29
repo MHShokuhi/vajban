@@ -55,7 +55,8 @@ const data = {
 };
 const engine = await build({ ...common, entryPoints: [at("src/page.ts")], outfile: at("dist/engine.cjs"), plugins: [data], metafile: true });
 await build({ ...common, entryPoints: [at("src/index.ts")], outfile: at("dist/index.cjs"), external: ["./engine.cjs"] });
-const cli = await build({ ...common, entryPoints: [at("src/cli.ts")], outfile: at("dist/cli.cjs"), external: ["./index.cjs"], banner: { js: "#!/usr/bin/env node" }, metafile: true });
+const cli = await build({ ...common, entryPoints: [at("src/cli.ts")], outfile: at("dist/cli.cjs"), external: ["./index.cjs", "./mcp.cjs"], banner: { js: "#!/usr/bin/env node" }, metafile: true });
+await build({ ...common, entryPoints: [at("src/mcp.ts")], outfile: at("dist/mcp.cjs"), external: ["./index.cjs"], banner: { js: "#!/usr/bin/env node" } });
 
 // ESM: the same module (one engine, one queue), its exports named
 writeFileSync(

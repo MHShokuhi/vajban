@@ -21,6 +21,11 @@
 | [`vajban`](packages/vajban) | آماده (منتشرنشده) | بستهٔ npm و خط فرمان `vajban`: موتور همین سایت در Node.js، با همان نتیجه‌ها (`check`، `fix`) |
 | [`web`](packages/web) | آزمایشی | صفحه‌ای که همهٔ قواعد را در مرورگر اجرا می‌کند: متن را بگذارید، پیشنهادها را ببینید و بپذیرید |
 
+## هوش مصنوعی: MCP و Skill
+
+- **MCP:** `npx -y vajban mcp` یک سرور MCP است با دو ابزار `check_persian_text` و `fix_persian_text`، برای Claude، Cursor، VS Code و هر برنامهٔ دیگری که MCP را می‌شناسد. روش افزودن در [README بستهٔ npm](packages/vajban/README.md).
+- **Skill:** پوشهٔ [`skills/vajban`](skills/vajban/SKILL.md) را به Claude اضافه کنید (در Claude Code: در `~/.claude/skills/`؛ در claude.ai و اپ: Settings ← Capabilities ← Skills، فایل zip همین پوشه). Claude هر بار متن فارسی می‌نویسد، با واج‌بان درستش می‌کند و اگر امکان اجرای برنامه نداشته باشد، قاعده‌های اصلی دستور خط را خودش رعایت می‌کند.
+
 ## معماری
 
 ۱. **یکدست‌سازی نویسه‌ها**: «ی/ک» فارسی، نیم‌فاصلهٔ درست، ارقام. کاملاً قطعی است.

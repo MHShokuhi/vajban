@@ -1,0 +1,59 @@
+---
+name: vajban
+description: Check and fix Persian (Farsi) orthography by «دستور خطّ فارسی» of the Persian Academy (فرهنگستان), the rules behind vajban.com. Use whenever you write, translate, edit or review Persian text, or the user asks to check Persian spelling, half-spaces (نیم‌فاصله), «ها»، «می»، ezafe (کسرۀ اضافه), hamza or punctuation.
+---
+
+# واج‌بان: املای فارسی بر پایهٔ دستور خطّ فرهنگستان
+
+Use this whenever Persian text is written, translated, edited or reviewed, before you give it to the user.
+
+## 1. With a shell: use the real engine (preferred)
+
+The `vajban` npm package is the same engine as vajban.com (Node.js 22+). It runs locally; the text goes nowhere.
+
+- Fix the certain errors, as the site's «درست‌کن» does (never a guess):
+  `printf '%s' "$TEXT" | npx -y vajban --fix --stdout`
+- List every issue with its reason and source (error = certain, warning = maybe, suggestion):
+  `printf '%s' "$TEXT" | npx -y vajban --json`
+- For a file: `npx -y vajban --fix file.md` (in place), or `npx -y vajban file.md` to list.
+- Options: `--colloquial` (the whole text is spoken Persian), `--register formal|spoken`,
+  `--plural required-only|recommended|apart`, `--no-editing`.
+
+Apply the fixes, then look at the warnings and suggestions yourself: take the ones that fit the context, and tell
+the user about real doubts. If the `vajban` MCP tools (`fix_persian_text`, `check_persian_text`) are available,
+use them instead of the shell.
+
+## 2. Without a shell: the main rules (follow them yourself)
+
+These are the rules that matter most, from «دستور خطّ فارسی» (ویرایش جدید):
+
+**Letters**
+- Always Persian «ی» and «ک», never Arabic «ي» «ك»; Persian digits (۰–۹) in Persian text.
+
+**Half-space (نیم‌فاصله، ZWNJ U+200C)**
+- «می» and «نمی» before a verb: «می‌روم»، «نمی‌دانم»، «می‌شود».
+- Plural «ها»: «کتاب‌ها»، «خانه‌ها» (after a final «ه» it is required).
+- «ای»، «ام»، «اید» after a word ending in silent «ه»: «خانه‌ای»، «خسته‌ام».
+- «تر»، «ترین»: «بزرگ‌تر»، «بهترین» (only «بهتر، بیشتر، کمتر، بهترین…» are written joined).
+- Compound words: «به‌خصوص»، «تصمیم‌گیری»، «به‌کارگیری»، «فیلم‌برداری»، «دست‌نوشته».
+- The verb itself stays apart: «تصمیم می‌گیرم»، «کار کرد».
+
+**Ezafe after a silent «ه»**
+- «خانهٔ ما» (or «خانۀ ما»), never «خانه ی ما» or «خانهء ما».
+
+**Common certain errors**
+- «بخصوص» → «به‌خصوص»؛ «تاثیر» → «تأثیر»؛ «سئوال» → «سؤال»؛ «مسئله» stays «مسئله»؛ «رئیس» stays «رئیس».
+- «بارگزاری» → «بارگذاری»؛ «سپاسگذار» → «سپاسگزار»؛ «گزاشتم» → «گذاشتم».
+- «راجب به» → «راجع به».
+- Tanvin: «اصلا» → «اصلاً»، «حتما» → «حتماً».
+
+**Punctuation**
+- Persian marks: «،» «؛» «؟» «٪»; quotation marks «»; no space before a mark, one space after it.
+- «…» for an ellipsis; no repeated marks («!!»، «؟؟»).
+- Numbers (Persian Wikipedia): decimal «٫» (۳٫۵), thousands «٬» (۳۰۰٬۰۰۰); «/» only for dates (۱۴۰۳/۰۵/۱۲) and fractions.
+
+**Spoken Persian**
+- In dialogue or informal text keep the spoken forms («می‌خوام»، «خونه»), but write them correctly:
+  «می‌خوام» not «میخام»، «بذار» not «بزار».
+
+When unsure, prefer the book's form and say so. Full rules, with sources, at https://vajban.com/about

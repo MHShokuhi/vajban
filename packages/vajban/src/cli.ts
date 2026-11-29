@@ -31,6 +31,7 @@ Options:
                         (${vajban.editingRules.join(", ")})
   --color, --no-color   force colours on or off (default: on for a terminal; NO_COLOR is honoured)
   -v, --version         print the version
+  mcp                   run as an MCP server on stdio (for Claude, Cursor, VS Code…)
   -h, --help            print this help
 
 Exit status: 0 if no error (red) was found, 1 if one was (after --fix: if one is left), 2 on a usage or file error.
@@ -200,7 +201,11 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
     process.exit(process.exitCode ?? 0);
 });
 
-Promise.resolve()
+// `vajban mcp`: the Model Context Protocol server (src/mcp.ts) on stdio, for AI apps
+if (process.argv[2] === "mcp") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("./mcp.cjs").serve();
+} else Promise.resolve()
     .then(() => main(process.argv.slice(2)))
     .then(
         (code) => {

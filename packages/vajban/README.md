@@ -112,6 +112,27 @@ notes.txt
 
 اگر غلط قطعی پیدا شود، کد خروج ۱ است (برای CI). همهٔ گزینه‌ها: `npx vajban --help`.
 
+## استفاده در هوش مصنوعی (MCP)
+
+واج‌بان یک سرور MCP هم دارد تا Claude، Cursor، VS Code و هر برنامهٔ هوش مصنوعی دیگری که MCP را می‌شناسد، متن فارسی را با همین موتور بررسی و اصلاح کند. همه‌چیز روی کامپیوتر خودتان اجرا می‌شود و متن جایی فرستاده نمی‌شود. Node.js 22 یا بالاتر لازم است.
+
+در تنظیمات MCP برنامه (مثلاً `claude_desktop_config.json` یا `.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "vajban": { "command": "npx", "args": ["-y", "vajban", "mcp"] }
+  }
+}
+```
+
+در Claude Code: `claude mcp add vajban -- npx -y vajban mcp`
+
+دو ابزار می‌دهد:
+
+- `check_persian_text`: همهٔ ایرادها با رنگ (قرمز، زرد، آبی)، توضیح فارسی، منبع کتاب و پیشنهاد اصلاح؛
+- `fix_persian_text`: متن اصلاح‌شده، مثل «درست‌کن» سایت (فقط اصلاح‌های قطعی)، با فهرست تغییرها.
+
 ## تنظیم‌ها
 
 همان تنظیم‌های سایت، با همان پیش‌فرض‌ها:
@@ -211,6 +232,14 @@ cat notes.txt | npx vajban --json    # stdin, JSON output
 ```
 
 Options: `--fix`, `--stdout`, `--level certain|auto`, `--digits`, `--json`, `--plural <mode>`, `--colloquial`, `--register <r>`, `--no-editing`, `--editing-off <rules>`, `--color`/`--no-color`, `--version`, `--help`. The exit status is 1 when an error (red) is found (after `--fix`: when one is left), 2 on a usage or file error, else 0. The output puts the position and severity first and each Persian part between left-to-right marks, so terminals with and without bidi support keep it in order.
+
+### MCP server
+
+`npx -y vajban mcp` runs a Model Context Protocol server on stdio, with two tools: `check_persian_text` (every issue,
+with severity, explanation, source and replacements) and `fix_persian_text` (the certain fixes, as the site's
+«درست‌کن»). Add it to Claude Desktop, Cursor or VS Code as
+`{ "mcpServers": { "vajban": { "command": "npx", "args": ["-y", "vajban", "mcp"] } } }`, or in Claude Code with
+`claude mcp add vajban -- npx -y vajban mcp`. Everything runs locally.
 
 ### Accuracy
 

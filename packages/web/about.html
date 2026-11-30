@@ -58,6 +58,20 @@
   .books .who { color: var(--muted); }
   .foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 22px; color: var(--muted); font-size: 0.9rem; }
   .foot a { text-decoration: none; }
+  /* 1.8.1: «پیوندها», the places vajban lives besides this site, as cards */
+  .links { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 8px; }
+  .link-card {
+    display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: 16px;
+    background: var(--paper); color: var(--ink); text-decoration: none; box-shadow: var(--shadow);
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .link-card:hover, .link-card:focus-visible { transform: translateY(-2px); border-color: var(--accent); outline: none; }
+  .link-icon { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
+  .link-body { display: grid; gap: 2px; min-width: 0; }
+  .link-title { font-weight: 700; line-height: 1.6; }
+  .link-desc { color: var(--muted); font-size: 0.88rem; line-height: 1.7; }
+  .link-url { direction: ltr; text-align: right; font-size: 0.8rem; color: var(--accent); overflow-wrap: anywhere; line-height: 1.5; }
+  @media (prefers-reduced-motion: reduce) { .link-card { transition: none; } .link-card:hover { transform: none; } }
 </style>
 
 <div class="wrap">
@@ -126,6 +140,18 @@
     <section>
       <h2>متن شما کجا می‌رود؟</h2>
       <p>هیچ‌جا. همۀ بررسی‌ها در همین مرورگر انجام می‌شود و متن شما به هیچ سروری فرستاده نمی‌شود. <a href="https://github.com/NavidBerahmand/vajban" target="_blank" rel="noopener">کد واج‌بان</a> برای همه قابل مشاهده است. فقط اگر «این پیشنهاد غلط است» را بزنید و تأیید کنید، همان جمله بی‌نام برای سازنده فرستاده می‌شود.</p>
+    </section>
+
+    <section id="links">
+      <h2>پیوندها</h2>
+      <div class="links">
+        <a class="link-card" href="https://t.me/vajban_bot" target="_blank" rel="noopener"><span class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/><path d="m9 13 8-6"/></svg></span><span class="link-body"><span class="link-title">ربات تلگرام</span><span class="link-desc">متن را بفرستید و متن درست‌شده را بگیرید؛ یا در هر چتی بنویسید ‎@vajban_bot‎ و متنتان را.</span><span class="link-url">t.me/vajban_bot</span></span></a>
+        <a class="link-card" href="https://github.com/NavidBerahmand/vajban" target="_blank" rel="noopener"><span class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/></svg></span><span class="link-body"><span class="link-title">کد در گیت‌هاب</span><span class="link-desc">همۀ کد و قاعده‌های واج‌بان، برای استفادۀ غیرتجاری.</span><span class="link-url">github.com/NavidBerahmand/vajban</span></span></a>
+        <a class="link-card" href="https://www.npmjs.com/package/vajban" target="_blank" rel="noopener"><span class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg></span><span class="link-body"><span class="link-title">بستۀ npm</span><span class="link-desc">همین موتور برای برنامه‌نویس‌ها و خط فرمان: ‎npm i vajban‎</span><span class="link-url">npmjs.com/package/vajban</span></span></a>
+        <a class="link-card" href="https://github.com/NavidBerahmand/vajban/tree/main/packages/vajban" target="_blank" rel="noopener"><span class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3"/><path d="M15 7V3"/><path d="M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg></span><span class="link-body"><span class="link-title">MCP برای هوش مصنوعی</span><span class="link-desc">تا Claude، Cursor و VS Code متن فارسی را با واج‌بان درست کنند.</span><span class="link-url">npx -y vajban mcp</span></span></a>
+        <a class="link-card" href="https://github.com/NavidBerahmand/vajban/tree/main/skills/vajban" target="_blank" rel="noopener"><span class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><span class="link-body"><span class="link-title">Skill برای Claude</span><span class="link-desc">Claude هر بار متن فارسی می‌نویسد، با واج‌بان درستش می‌کند.</span><span class="link-url">skills/vajban</span></span></a>
+        <a class="link-card" href="https://berahmand.com" target="_blank" rel="noopener"><span class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="link-body"><span class="link-title">تماس و مجوز تجاری</span><span class="link-desc">پیشنهاد، گزارش، یا خرید مجوز برای استفادۀ تجاری.</span><span class="link-url">berahmand.com</span></span></a>
+      </div>
     </section>
 
     <section>

@@ -20,6 +20,7 @@ import hamza from "../dict/hamza.json";
 import arabic from "../dict/arabic.json";
 import names from "../dict/names.json";
 import informal from "../dict/informal-words.json";
+import hazmWords from "../dict/hazm-words.json";
 
 const PAST_STEMS = new Set<string>(hazmVerbs.past);
 const PRESENT_STEMS = new Set<string>(hazmVerbs.present);
@@ -162,35 +163,64 @@ function isName(w: string, L: Map<string, number>): boolean {
 }
 
 const NO_LEX = new Map<string, number>();
-function acceptedSkeleton(w: string, depth: number): boolean {
+/**
+ * The two-letter words and stems a piece the affixes leave may be (1.10.0): Hazm's two-letter words and verb stems that
+ * Wikipedia has 16 times at least («دل»، «سر»، «سا» of «بساید»). Before, any two letters were a word, so junk was an
+ * inflected form and never got a card: «ورفتند» = «ور» + «فت» + «ند»، «وبد» = «وب» + «د»، «سغید» = «سغ» + «ید».
+ */
+let SHORT: Set<string> | null = null;
+function shortPiece(w: string, L: Map<string, number>): boolean {
+    if (!SHORT) {
+        const two = (a: string[]) => a.filter((x) => x.length === 2);
+        SHORT = new Set([...two(hazmWords.words), ...two(hazmVerbs.present), ...two(hazmVerbs.past)].filter((x) => (L.get(x) ?? -1) >= 4));
+    }
+    return SHORT.has(w);
+}
+/**
+ * After the prefix «ب» a verb (1.10.0): «بساید»، «بخورش»، «بنویس»; not any word («بسرسیم» was «ب» + «سرسیم», a name
+ * Wikipedia has a few times). «ب» run into a noun is «به» (the joined-words rules), not an inflected form.
+ */
+function verbAfterB(w: string): boolean {
+    const verb = (x: string) => verbForm(x) !== null || PRESENT_STEMS.has(x);
+    return verb(w) || ["شان", "تان", "مان", "ش", "ت", "م"].some((s) => w.endsWith(s) && w.length - s.length >= 2 && verb(w.slice(0, -s.length)));
+}
+/**
+ * `piece`: `w` is what the affixes left of a word, not the word itself. `loose`: the rule before 1.10.0 (any two letters a
+ * word, «ب» before any word, «د» after any word), kept to tell a doubtful word (below, checkWord).
+ */
+function acceptedSkeleton(w: string, depth: number, piece = false, loose = false): boolean {
     const L = lex() ?? NO_LEX; // the page fetches the lexicon after it opens
-    if (w.length <= 2 || L.has(w) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
+    if (w.length <= 2) return loose || !piece || L.size === 0 || shortPiece(w, L);
+    if (L.has(w) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
     // infinitives: «انجامیدن» ← «انجامید»
     if (w.endsWith("ن") && PAST_STEMS.has(w.slice(0, -1))) return true;
     if (depth === 0) return false;
     for (const p of PREFIXES) {
-        if (w.startsWith(p) && w.length - p.length >= 2 && acceptedSkeleton(w.slice(p.length), depth - 1)) return true;
+        if (!w.startsWith(p) || w.length - p.length < 2) continue;
+        const rest = w.slice(p.length);
+        if (p === "ب" && !loose ? verbAfterB(rest) : acceptedSkeleton(rest, depth - 1, true, loose)) return true;
     }
     for (const s of SUFFIXES) {
-        if (!w.endsWith(s) || w.length - s.length < 2) continue;
+        // «د» is a verb's ending: the verb forms are verbForm's («گیرد»، «بیفتد»), not a word + «د» («فتن» + «د»، «وب» + «د»)
+        if (!w.endsWith(s) || w.length - s.length < 2 || (s === "د" && !loose)) continue;
         const stem = w.slice(0, -s.length);
-        if (acceptedSkeleton(stem, depth - 1)) return true;
-        if ((s === "گی" || s === "گان") && acceptedSkeleton(stem + "ه", depth - 1)) return true; // «خستگی» ← «خسته»
+        if (acceptedSkeleton(stem, depth - 1, true, loose)) return true;
+        if ((s === "گی" || s === "گان") && acceptedSkeleton(stem + "ه", depth - 1, true, loose)) return true; // «خستگی» ← «خسته»
     }
     return false;
 }
 
-export function accepted(raw: string): boolean {
+export function accepted(raw: string, loose = false): boolean {
     const word = normalize(raw);
     // a ZWNJ compound is fine when its parts are: «نیم‌فاصله»، «حاصل‌مصدرها»
     if (word.includes(ZWNJ)) {
         const parts = word.split(ZWNJ).filter((p: string) => p.length > 0);
         // (a part may carry the linking «و/تا/به/ا» of «هست‌ونیست»، «گوش‌تاگوش»)
-        const ok = (p: string) => p.length <= 2 || acceptedSkeleton(p, 2) || /^(و|تا|به|ا)/.test(p) && acceptedSkeleton(p.replace(/^(و|تا|به|ا)/, ""), 2);
+        const ok = (p: string) => p.length <= 2 || acceptedSkeleton(p, 2, false, loose) || /^(و|تا|به|ا)/.test(p) && acceptedSkeleton(p.replace(/^(و|تا|به|ا)/, ""), 2, false, loose);
         if (parts.every(ok)) return true;
         if (isKnown(word)) return true;
     }
-    return acceptedSkeleton(skeleton(word), 2);
+    return acceptedSkeleton(skeleton(word), 2, false, loose);
 }
 
 function* edits1(w: string): Generator<string> {
@@ -428,7 +458,7 @@ export function unaccounted(raw: string): boolean {
     const sk = skeleton(word);
     if (sk.length < MIN_STRANGE || ![...sk].every((c) => ALPHABET.includes(c))) return false;
     if (L.has(sk) || isKnown(word) || isKnown(sk) || ACCEPT.has(sk) || NAMES.has(sk) || LISTED.has(sk) || verbForm(sk)) return false;
-    return !accepted(word) && !spokenInflection(sk, true) && !wordsRunTogether(sk, L, 2);
+    return !accepted(word, true) && !spokenInflection(sk, true) && !wordsRunTogether(sk, L, 2);
 }
 export const MIN_STRANGE = 6;
 /**
@@ -620,8 +650,9 @@ function checkWord(word: string, L: Map<string, number>, spokenSentence = false,
         for (const f of ["و", "در", "از", "به", "با", "که", "را", "این", "آن", "تا", "هر"]) {
             if (!sk.startsWith(f) || word.startsWith(f + ZWNJ)) continue;
             const rest = sk.slice(f.length);
-            // («آنامی» is a name, not «آن امی»: after «آن/این» four letters at least)
-            if (rest.length >= (f === "آن" || f === "این" ? 4 : 3) && (L.get(rest) ?? -1) >= SPLIT_BUCKET && !verbForm(rest)) return { suggestions: [f + " " + rest] };
+            // («آنامی» is a name, not «آن امی»: after «آن/این» four letters at least; a verb after «و» too, unless the
+            // word is a verb itself: «ورفتند» → «و رفتند», not «وزند»، «ورزم»; 1.10.0)
+            if (rest.length >= (f === "آن" || f === "این" ? 4 : 3) && (L.get(rest) ?? -1) >= SPLIT_BUCKET && (!verbForm(rest) || (f === "و" && !verbForm(sk)))) return { suggestions: [f + " " + rest] };
         }
     }
     if (accepted(word) || spokenInflection(sk)) return null;
@@ -650,6 +681,10 @@ function checkWord(word: string, L: Map<string, number>, spokenSentence = false,
     if (split && FUNCTION_WORDS.has(split.split(" ")[0])) return { suggestions: [split] };
     // a name, a loanword or a spoken form many sites or Wikipedia use (1.6.4)
     if (ACCEPT.has(w)) return null;
+    // a word the rule before 1.10.0 took for an inflected form (two letters a word: «درار»، «پچش»، «زجان») is often a rare
+    // real word, a name or a spoken form: on fresh blogs and Wikipedia a guess one edit away was wrong one time in four,
+    // two words run together hardly ever. Only that is offered.
+    if (accepted(word, true)) return split ? { suggestions: [split] } : null;
     // frequent words one edit away, of the kinds that are typos (editKind); two edits: never offered
     // (1.6.1: «وعمدی» → «واحدی»، «وبودر» → «ورودی» were the guesses people judged wrong)
     // (a letter left out or a homophone: a less frequent word too, «غرمجاز» ← «غیرمجاز», «اویز» ← «آویز»)

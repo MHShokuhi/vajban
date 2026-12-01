@@ -19,7 +19,7 @@ new TextLintTester().run("spelling", rule, {
 
 // 1.5.0: spoken forms are not typos; suggestions pass a quality bar, else a note without a replacement
 import assert from "assert";
-import { spellingCheck, editCost, nearLetters } from "../src/util/speller";
+import { spellingCheck, editCost, nearLetters, accepted } from "../src/util/speller";
 new TextLintTester().run("spelling (1.5.0)", rule, {
     valid: [
         "برای بار هزارم چمدون‌های تامی و تیلی هر دو روی لحاف و زیر پامون",
@@ -50,5 +50,21 @@ describe("spelling: the quality bar", function () {
     it("in a spoken sentence, two words run together come first: «امروزسه» → «امروز سه»، «بااون» → «با اون»", () => {
         assert.deepStrictEqual(spellingCheck("امروزسه", true), { suggestions: ["امروز سه"] });
         assert.deepStrictEqual(spellingCheck("بااون", true), { suggestions: ["با اون"] });
+    });
+});
+describe("spelling 1.10.0: two letters left by the affixes are not a word", function () {
+    it("junk is no inflected form: «وبد» (not «وب» + «د»)، «بسرسیم» (not «ب» + a name)، «سغید» (not «سغ» + «ید»)", () => {
+        for (const w of ["وبد", "بسرسیم", "سغید"]) assert.ok(!accepted(w), w);
+    });
+    it("a card where two words run together: «ورفتند» → «و رفتند»، «وبد» → «و بد»; not a verb after «و» («وزند»)", () => {
+        assert.deepStrictEqual(spellingCheck("ورفتند"), { suggestions: ["و رفتند"] });
+        assert.deepStrictEqual(spellingCheck("وبد"), { suggestions: ["و بد"] });
+        assert.strictEqual(spellingCheck("وزند"), null);
+    });
+    it("no guess for a word the old rule took for an inflected form (rare words, names, spoken forms)", () => {
+        for (const w of ["بسرسیم", "سغید", "درار", "پچش", "زجان"]) assert.strictEqual(spellingCheck(w), null, w);
+    });
+    it("real inflected forms stay accepted", () => {
+        for (const w of ["رفتند", "کتاب‌هایشان", "بساید", "ورافتادن", "بی‌خبران", "بخورش", "بنویسید", "گیرد", "نمی‌گیرد"]) assert.ok(accepted(w), w);
     });
 });

@@ -16,6 +16,11 @@
  *    «همکلاسی» ← «هم‌کلاسی»، «زیستفناوری» ← «زیست‌فناوری». (ص ۳۶–۴۰)
  * ۵. «هر» با کلمۀ بعد: «هرروز» ← «هر روز»، جز فهرست کتاب (هرکس، هرچند…). (ص ۳۵)
  * ۶. «به» در قیدها: «بسادگی» ← «به‌سادگی». (ص ۳۸)
+ * ۸. (1.9.0) «که» چسبیده به کلمۀ قبل، با نیم‌فاصله یا بی‌فاصله: «می‌بینم‌که»، «بودکه» ← «می‌بینم که»، «بود که»
+ *    (ص ۳۵: «که» تنها در «چنان‌که، چون‌که» و حروف ربط مرکّب می‌چسبد؛ «آنکه، اینکه، بلکه»؛ «همین‌که»، «درحالی‌که» ص ۸۱).
+ *    پس از فعل، و پس از اسم با نیم‌فاصله قطعی؛ پس از کلمه‌های دیگر پرسش.
+ * ۹. (1.9.0) نیم‌فاصله میان دو کلمۀ جدا: فعل کمکی پس از صفت مفعولی («رفته‌بود» ← «رفته بود»، ج-۲، ص ۶۷: «اختصاص
+ *    داده بودیم»)، قطعی؛ و دو کلمۀ پرکاربرد که ترکیب شناخته‌شده‌ای نمی‌سازند («من‌هم»، «برویم‌ولی»)، پرسش.
  * ۷. «را» چسبیده به کلمۀ قبل: «کتابرا» ← «کتاب را». نام‌های خاصی مثل «لورا»،
  *    «نورا» و «کاپرا» هم به «را» ختم می‌شوند، پس یک مدل آماری کوچک
  *    (src/util/ezafe-model.ts، آموزش‌دیده روی ویکی‌پدیا) از روی کلمه‌های
@@ -33,6 +38,11 @@ import hazmAdjectives from "../dict/hazm-adjectives.json";
 import { isPresentStem } from "./mi-prefix";
 import { raCandidates, RaCandidate } from "../util/ezafe-model";
 import { gozarCorrection } from "./gozar";
+import { isFiniteVerb } from "../util/ezafe-model";
+import { isParticiple } from "./mi-prefix";
+import { corpusBucket } from "../util/speller";
+import { LIGHT_VERB_FORMS } from "./compound-verbs";
+import { keJoinedHere } from "./word-spacing";
 
 const RA_FIX = 0.9;
 const RA_SUGGEST = 0.5;
@@ -312,6 +322,136 @@ function check(word: string): PatternResult | null {
     return null;
 }
 
+const S_KE = "دستور خط، «که»، ص ۳۵";
+const S_AUX = "دستور خط، ترکیب‌ها، ج-۲، ص ۶۷–۶۸";
+/**
+ * What «که» joins (1.9.0): the book's «چنان‌که، چون‌که، آنکه، اینکه، بلکه» and compound conjunctions («همین‌که»، «درحالی‌که»،
+ * «آن‌گاه‌که»، «زیراکه»، «آنجاکه»، ص ۸۱), and the conjunction-like «وقتی‌که، هنگامی‌که…» people join: never asked apart.
+ * (Any word ending in «این، آن»: «ازآنکه»، «بااینکه»، «بی‌آنکه»، «مگراینکه».)
+ */
+const KE_JOINS = new Set([
+    "همین", "همان", "چنان", "چون", "همچنان", "آنچنان", "چندان", "بل", "زیرا", "چرا", "آنجا", "اینجا", "کجا", "حالی", "صورتی",
+    "گاه", "آنگاه", "هنگامی", "وقتی", "زمانی", "موقعی", "طوری", "نحوی", "جایی", "آنجایی", "اینجایی", "حال", "حالا", "تا", "مگر", "اگر", "ولو", "چند", "آنچه"
+]);
+const keJoins = (x: string) => KE_JOINS.has(x.split(ZWNJ).pop()!) || KE_JOINS.has(x.replace(/\u200c/g, "")) || /(?:این|آن)$/.test(x);
+/** A verb, the copula too («نیست»، «بود»، «می‌کرد»، «نداشتی»), not a noun as well. */
+function verbLike(x: string): boolean {
+    if (/^(?:ا|نی|ه)ست(?:م|ی|یم|ید|ند)?$/.test(x)) return true;
+    if (isFiniteVerb(x)) return true;
+    return !!verbForm(x) && !COMMON_NOUNS.has(x) && !ADJECTIVES.has(x);
+}
+/** A noun, or a noun with the «ی» of «آبی که، خورشی که». */
+const nounLike = (x: string) =>
+    !PRONOUNS.has(x) && (COMMON_NOUNS.has(x) || (x.endsWith("ی") && x.length >= 3 && (COMMON_NOUNS.has(x.slice(0, -1)) || ADJECTIVES.has(x.slice(0, -1)) || isKnown(x.slice(0, -1)))));
+/** «که» glued to `x` (a whole word): a card, or null. `joined`: without a ZWNJ («بودکه»). */
+function keCard(word: string, joined: boolean): { sure: boolean } | null {
+    const x = word.replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+    if (x.length < 2 || keJoins(x) || JOINING_FIRST.has(x) || isKnown(x + "که") || isKnown(x + ZWNJ + "که")) return null;
+    // «نازکه»، «کودکه»، «مملوکه»: a word in «ک» + «ه», not a word + «که»; «کاکه»، «میاکه»: short words and names
+    if (joined && (isKnown(x + "ک") || x.replace(/\u200c/g, "").length < 3)) return null;
+    if (verbLike(x) && (x.length >= 4 || !!verbForm(x) || /ست$/.test(x))) return { sure: true };
+    if (!joined && nounLike(x)) return { sure: true };
+    const b = corpusBucket(x);
+    if ((b === null || b < 7) && !isKnown(x)) return null;
+    return { sure: false };
+}
+/** Auxiliaries after a past participle (ج-۲: «داده بودیم»): «رفته‌بود»، «داشته‌باشی». */
+const AUX = /^(?:بود(?:م|ی|یم|ید|ند|ه)?|باش(?:م|ی|د|یم|ید|ند))$/;
+/** Never a second word on its own: endings and suffixes («کتاب‌ها»، «رفته‌ام»، «خانه‌اش»). */
+const ENDINGS = new Set([
+    "ها", "های", "هایی", "هایم", "هایت", "هایش", "هایمان", "هایتان", "هایشان", "ام", "ای", "ات", "اش", "ایم", "اید", "اند", "است",
+    "مان", "تان", "شان", "ی", "یی", "تر", "ترین", "گر", "گری", "گرا", "گرایی", "وار", "وش", "سان", "خانه", "نامه", "جات", "آسا",
+    "گاه", "ستان", "زار", "کده", "دان", "مند", "ناک", "گین", "انه", "یت", "ست", "هاست", "اید", "ایم", "ایی", "ئی", "زاد", "آلود", "آمیز", "پذیر", "پذیری", "نشین", "نشینی", "نشینان", "نشینی‌ها"
+]);
+/** First words that join the next with a ZWNJ (prefixes, prepositions, «این/آن» in compound conjunctions). */
+const JOINING_FIRST = new Set([
+    "می", "نمی", "همی", "بی", "نا", "هم", "به", "از", "با", "در", "بر", "باز", "فرا", "فرو", "ور", "وا", "پیش", "پس", "غیر", "ضد",
+    "نیم", "تک", "خود", "این", "آن", "همین", "همان", "هر", "چند", "یک", "دو", "سه", "نیمه", "فوق", "شبه", "پر", "کم", "خوش", "بد",
+    "ابر", "فرو", "زیر", "روی", "سر", "پا", "دست", "دل", "جان", "نو", "تمام", "نیمه"
+]);
+/** The word before a ZWNJ: its last part, with a prefix before it («می‌گویم»), or all of it when that is a word («صرفه‌جویی»). */
+function leftWord(parts: string[]): string {
+    const whole = parts.join(ZWNJ);
+    if (parts.length > 1 && (isKnown(whole) || (corpusBucket(whole) ?? -1) >= 7)) return whole;
+    let k = parts.length - 1;
+    while (k > 0 && (JOINING_FIRST.has(parts[k - 1]) || ENDINGS.has(parts[k]))) k--;
+    return parts.slice(k).join(ZWNJ);
+}
+/** Two words that make a compound someone listed or writes. */
+function knownPair(a: string, b: string): boolean {
+    const joined = a.replace(/\u200c/g, "") + b;
+    return isKnown(a + ZWNJ + b) || isKnown(joined) || isDictionaryWord(a + ZWNJ + b) || !!COMPOUNDS[joined] || (corpusBucket(a + b) ?? 0) >= 5;
+}
+const freq = (w: string) => corpusBucket(w) ?? -1;
+
+const WORD_LETTER = new RegExp(`[${LETTER_RANGE}${ZWNJ}]`);
+/** A ZWNJ between two words (1.9.0, ۸ and ۹ above). */
+function zwnjBetween(m: RegExpExecArray): PatternResult | null {
+    const t = m.input;
+    const i = m.index;
+    // (a word of at most 40 letters each side: a longer run is no two words, and is walked once, not once per ZWNJ)
+    let a = i;
+    while (a > 0 && i - a <= 40 && WORD_LETTER.test(t[a - 1])) a--;
+    let e = i + 1;
+    while (e < t.length && e - i <= 40 && WORD_LETTER.test(t[e])) e++;
+    if (i - a > 40 || e - i > 40) return null;
+    // a word in Latin letters or digits around: not a Persian word
+    if (/[\p{L}\p{N}]/u.test(t[a - 1] ?? "") || /[\p{L}\p{N}]/u.test(t[e] ?? "")) return null;
+    const before = t.slice(a, i).split(ZWNJ);
+    const after = t.slice(i + 1, e).split(ZWNJ);
+    const b = after[0];
+    const last = before[before.length - 1];
+    if (!last || !b || isNonJoining(last[last.length - 1])) return null;
+    const left = leftWord(before);
+    const space = { start: -left.length, end: 1 + b.length, fixStart: 0, fixEnd: 1, replacement: " " };
+    const shown = `${left} ${b}`;
+    // ۸. «که»: the last part
+    if (b === "که" && after.length === 1) {
+        const card = keCard(left, false);
+        if (!card) return null;
+        return { message: `«که» با فاصلۀ کامل از کلمۀ پیش از خود نوشته می‌شود: «${shown}»`, ...space, fix: card.sure ? undefined : false, source: S_KE };
+    }
+    // ۹. an auxiliary after a past participle
+    if (AUX.test(b) && after.length === 1 && endsInParticiple(last) && !isKnown(left + ZWNJ + b)) {
+        return { message: `فعل کمکی «${b}» با فاصلۀ کامل از صفت مفعولی نوشته می‌شود: «${shown}»`, ...space, source: S_AUX };
+    }
+    // ۹. two words of their own: a verb and a word, a word and a verb, a word and «هم، ولی، کمی، را…»
+    if (b.length < 2 || ENDINGS.has(b) || /^تر/.test(b) || JOINING_FIRST.has(left) || JOINING_FIRST.has(last) || /^(?:بر|در|باز|فرا|فرو|ور|وا)ن?می$/.test(last)) return null;
+    if (corpusBucket(b) === null) return null;
+    // the second word a verb: «کی‌بود»، «خیال‌کن»، «صرفه‌جویی‌کنیم»، «کار‌می‌کنم» («می‌کنم» whole)
+    const verb = /^ن?می$/.test(b) && after.length > 1 ? b + ZWNJ + after[1] : b;
+    const rightVerb = (verb !== b || after.length === 1) && !isParticiple(verb) && !stemYe(verb) && (isFiniteVerb(verb) || /^(?:ا|نی|ه)ست(?:م|ی|یم|ید|ند)?$|^(?:کن|شو)(?:م|ی|د|یم|ید|ند)?$/.test(verb));
+    // («زیستی»: «you lived» or «biological»; a verb in «ی» only with «می، ن، ب» before it)
+    // (and not a bare past stem, also a noun: «رفت‌آمد»، «پایان‌نوشت»; «بود، شد» are verbs only)
+    const pastStem = (w: string) => isParticiple(w + "ه") && !/^(?:بود|شد)$/.test(w);
+    const leftVerb = isFiniteVerb(left) && !isParticiple(left) && !pastStem(left) && (!left.endsWith("ی") || /^(?:ن?می\u200c?|ن|ب)/.test(left));
+    // «کی» after a verb or an infinitive only («کی‌کاووس»، «کاووس‌کی» are names)
+    const fn = SECOND_WORDS.has(b) && (b !== "کی" || leftVerb || /(?:دن|تن)$/.test(left));
+    // a bare past stem or «کن» makes nouns too: «پایان‌نوشت»، «درست‌کن»، «پاک‌کن»
+    if (rightVerb && (pastStem(verb) || (isPresentStem(verb) && verb !== "کن") || (verb === "کن" && ADJECTIVES.has(left)))) return null;
+    if (!rightVerb && !leftVerb && !fn) return null;
+    // a light verb after one word: compound-verbs' («صحبت‌کرد»)
+    if (rightVerb && before.length === 1 && LIGHT_VERB_FORMS.has(verb)) return null;
+    // short words around a ZWNJ are mostly letters of a name spelled out («جی‌کی»، «ان‌آی»), not words
+    if (left.length < 3 && !PRONOUNS.has(left)) return null;
+    if (freq(left) < 7 || freq(verb) < 7 || knownPair(left, b) || knownPair(last, b) || knownPair(left, verb)) return null;
+    const end = { end: 1 + verb.length };
+    const shownV = `${left} ${verb}`;
+    // «را» always apart (ص ۳۵): certain
+    if (b === "را") return { message: `«را» با فاصلۀ کامل نوشته می‌شود: «${shown}»`, ...space, source: S_RA };
+    return { message: `دو کلمۀ جدا با فاصله نوشته می‌شوند، نه نیم‌فاصله: «${shownV}»`, ...space, ...end, fix: false, source: S_COMPOUND };
+}
+const PRONOUNS = new Set(["من", "تو", "او", "ما", "وی", "کی", "چه"]);
+/** A present stem + «ی» («سازی»، «نمای»): a noun-maker as often as the verb «you make». */
+const stemYe = (w: string) => /ی$/.test(w) && (isPresentStem(w.slice(0, -1)) || !!verbForm(w.slice(0, -1)) || (w.endsWith("ای") && isPresentStem(w.slice(0, -2) + "ا")));
+/** «درآمده»، «قرارگرفته»: a past participle at the end of a word. */
+function endsInParticiple(w: string): boolean {
+    if (isParticiple(w)) return true;
+    for (let k = 2; k <= w.length - 3; k++) if (isParticiple(w.slice(k)) && isKnown(w.slice(0, k))) return true;
+    return false;
+}
+const SECOND_WORDS = new Set(["هم", "ولی", "اما", "کمی", "کی", "را", "یا", "این", "آن"]);
+
 export default createPatternRule(() => ({
     source: S_COMPOUND,
     checks: [
@@ -319,6 +459,22 @@ export default createPatternRule(() => ({
             // the word may continue after a ZWNJ («پیشبینی‌ها»)
             pattern: new RegExp(`${START}${LETTER}{4,}(?=${ZWNJ}|${END})`, "g"),
             check: (m) => check(m[0])
+        },
+        {
+            // ۸ and ۹ (1.9.0): a ZWNJ between two words
+            pattern: new RegExp(`(?<=${LETTER})${ZWNJ}(?=${LETTER})`, "g"),
+            check: zwnjBetween
+        },
+        {
+            // ۸ (1.9.0): «که» joined to a word that ends in a letter that does not join («بودکه»، «می‌کردکه»)
+            pattern: new RegExp(`${START}(${LETTER}[${LETTER_RANGE}${ZWNJ}]*[اآدذرزژو])که${END}`, "g"),
+            check: (m) => {
+                const x = m[1];
+                if (isKnown(m[0]) || isKnown(m[0].replace(/\u200c/g, "")) || keJoinedHere(m[0], x)) return null;
+                const card = keCard(x, true);
+                if (!card) return null;
+                return { message: `«که» با فاصلۀ کامل از کلمۀ پیش از خود نوشته می‌شود: «${x} که»`, replacement: `${x} که`, fix: card.sure ? undefined : false, source: S_KE };
+            }
         },
         {
             // ۷. plural + «را» joined: «کتاب‌هارا»، «کتابهارا» → «کتاب‌ها را»

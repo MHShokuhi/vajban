@@ -108,7 +108,7 @@ const BANK_QUIET = new Set(["spelling", "ezafe-he"]);
  * patterns), «بارگزاری، سپاسگذار» (gozar), spoken «بزار، میخام» → «بذار، می‌خوام», and the ezafe typed as a
  * hamza («خانهء» → «خانۀ»).
  * Left out: whatever has another reading or several right forms (the rest of lexicon, dictionary,
- * joined-words, spaced-compounds, word-spacing, compound-verbs, final-he, hamza-tanvin,
+ * joined-words (but, since 1.9.0, its auxiliary after a participle), spaced-compounds, word-spacing, compound-verbs, final-he, hamza-tanvin,
  * arabic-prefixes, verb-prefix-alef, bi-prefix and copula-attachment: «بی» and «ای» can be free words,
  * «بعد از» can be «بُعد از», «هر چند» «every few»), the statistical models (ezafe-he, «را»), numbers,
  * the spelling checker, and all of ویرایش زبانی (a writer's choice, and only in written sentences).
@@ -130,6 +130,8 @@ export const AUTO_FIX: Record<string, { only?: RegExp; skip?: RegExp; test?: (m:
     // Najafi's list, «گزاشتم/گزشته» and «راجب به»; not the homophone list (names: «خان‌طومان»، «عرسال»، «شبیحه»؛ «درسده» is «در سدهٔ»)
     misspellings: { only: /^املای درست «[^«»]+» است، نه «[^«»]+» \(غلط ننویسیم|^«گذاشتن» با «ذ»|^«گذشتن» با «ذ»|^«راجع» درست است، نه «راجب»/, test: (m, text) => certainAuto(m, text) },
     gozar: {},
+    // 1.9.0: an auxiliary after a past participle («رفته‌بود» → «رفته بود»: 974 of 974 right on blogs and Wikipedia)
+    "joined-words": { only: /^فعل کمکی «/ },
     // «بزار» only in a spoken sentence (in a written one: «ابوبکر بزار»، «مسند بزار»، «دشت میزار»، «بزار» for «بازار»), and
     // never a bare «نزار» («زار و نزار»: gaunt)
     "typing-shortcuts": { only: /^شکستۀ «گذاشتن» با «ذ»|^«خوا» در «[^«»]+» با «و»/, test: (m, text) => !/^شکستۀ/.test(m.message) || (spokenAt(registerSegments(text), m.range[0]) && !/^نزار$/.test(text.slice(m.range[0], m.range[1]))) },

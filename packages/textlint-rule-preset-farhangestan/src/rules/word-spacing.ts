@@ -211,6 +211,13 @@ const PREP_KEEP = new Set(["درحال", "ازخود", "باخود", "برخود
 const COUNTED = ["سال", "ماه", "روز", "هفته", "ساعت", "دقیقه", "ثانیه", "نفر", "شب", "عدد", "نوع", "قسمت", "مرحله", "دسته", "گروه", "کشور", "تیم", "مورد", "دفعه", "سالی", "ماهی", "روزی", "ساعتی", "هفته‌ای", "نفری", "شبی"];
 const NUM_JOINED = new RegExp(`${START}(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|چند)(${COUNTED.join("|")})${END}`, "g");
 
+/** «بودکه»، «منکه»: this rule's card (1.9.0: joined-words leaves these to it, and asks about the rest). */
+export function keJoinedHere(word: string, head: string): boolean {
+    if (isKnown(word) || isDictionaryWord(word) || BOOK_JOINED.has(word)) return false;
+    if (!(/^(من|تو|ما|شما|او|اون|را|است|نیست|هست|بود|نبود|شد|نشد)$/.test(head) || (verbForm(head) && /[دت]$/.test(head) && head.length >= 3))) return false;
+    return (corpusBucket(word) ?? 0) < 5;
+}
+
 export default createPatternRule(() => ({
     source: S_PREFIX,
     checks: [
@@ -236,9 +243,7 @@ export default createPatternRule(() => ({
             pattern: new RegExp(`${START}(${LETTER}{2,})که${END}`, "g"),
             check: (m) => {
                 const head = m[1];
-                if (isKnown(m[0]) || isDictionaryWord(m[0]) || BOOK_JOINED.has(m[0])) return null;
-                if (!(/^(من|تو|ما|شما|او|اون|را|است|نیست|هست|بود|نبود|شد|نشد)$/.test(head) || (verbForm(head) && /[دت]$/.test(head) && head.length >= 3))) return null;
-                if ((corpusBucket(m[0]) ?? 0) >= 5) return null;
+                if (!keJoinedHere(m[0], head)) return null;
                 return { message: `«که» کلمۀ جداست: «${head} که»`, replacement: `${head} که`, source: S_TYPING };
             }
         },

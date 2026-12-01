@@ -56,6 +56,9 @@ for (const s of ["کن", "شو"]) {
     for (const p of PRESENT_PERSON) FORMS.add(s + p);
 }
 
+/** The light verbs this rule separates (1.9.0: joined-words leaves «صحبت‌کرد» to it). */
+export const LIGHT_VERB_FORMS: ReadonlySet<string> = FORMS;
+
 const ALTERNATION = [...FORMS].sort((a, b) => b.length - a.length).join("|");
 
 

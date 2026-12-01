@@ -227,6 +227,13 @@ function inForeignToken(text: string, index: number): boolean {
 /** The text around index (same line) has Persian letters. (The last line's answer is kept, as inForeignToken's.) */
 let persianAt: { text: string; a: number; b: number; persian: boolean } | null = null;
 const FA_LETTER_RE = new RegExp(FA_LETTER);
+/** The letters after a closing guillemet, up to a ZWNJ or anything else (1.9.0). */
+const FA_WORD_START = new RegExp(`^${FA_LETTER}+`);
+/**
+ * What may stay glued to a closing guillemet (1.9.0): a suffix, as the straight quotes' fix keeps it («"رسا"ی»), plus the
+ * possessive and plural forms the book joins («»هایش»، «»شان»، «»تر»).
+ */
+const QUOTE_SUFFIX = /^(?:ی|یی|ئی|ای|ایی|ها|های|هایی|هاست|هایند|هایم|هایت|هایش|هایمان|هایتان|هایشان|ام|ات|اش|مان|تان|شان|یم|یت|یش|یمان|یتان|یشان|ان|یان|گان|ه|ست|اند|ایم|اید|تر|ترین|وار|گری?|م|ت|ش)$/;
 function persianContext(text: string, index: number): boolean {
     if (text[index] === "\n") return false; // (the line after it, from its start to this «\n»: nothing)
     if (persianAt && persianAt.text === text && index >= persianAt.a && index < persianAt.b) return persianAt.persian;
@@ -980,6 +987,29 @@ export default createPatternRule<Options>((options) => {
                         fix: false,
                         source: SOURCE
                     };
+                }
+            },
+            {
+                // 1.9.0: a word glued to a guillemet on a line whose «» pair up as typed: «"خیر"گفت» → «خیر» گفت،
+                // «بودکه«خیر»» → «بودکه «خیر»». Not a suffix after the closing one («رسا»ی، «کتاب»ها، «خانه»اش: the
+                // book's «"ها"ی غیرملفوظ»، ص ۴۸); «را» is a word of its own (ص ۳۴: «"خیر" را»).
+                pattern: new RegExp(`(?<=${FA_LETTER})«|»(?=${FA_LETTER})`, "g"),
+                check: (m) => {
+                    if (!persianContext(m.input, m.index)) return null;
+                    const t = m.input;
+                    const i = m.index;
+                    if (quoteLine(t, i).kind !== "ok") return null;
+                    // a space inside the pair as well («خیر »گفت»): the check above moves it out, one card
+                    if (t[i] === "»" ? /\s/.test(t[i - 1] ?? "") : /\s/.test(t[i + 1] ?? "")) return null;
+                    // a quote that does not look the way it is typed («بهتر،»اوانجلیکال»، «کتاب«.»): maybe the other glyph, not a space
+                    if (t[i] === "»" ? /^[،؛,;:(\[«—–-]?$/.test(t[i - 1] ?? "") : /^[.،؛:!؟…)\]»]?$/.test(t[i + 1] ?? "")) return null;
+                    if (t[i] === "»") {
+                        // (the Arabic «ي، ى، ك» read as Persian: «»هایى»)
+                        const next = t.slice(i + 1).match(FA_WORD_START)![0].replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+                        if (QUOTE_SUFFIX.test(next)) return null;
+                        return { message: "پس از گیومۀ بسته یک فاصله می‌آید", start: 0, end: 1, replacement: "» ", source: SOURCE };
+                    }
+                    return { message: "پیش از گیومۀ باز یک فاصله می‌آید", start: 0, end: 1, replacement: " «", source: SOURCE };
                 }
             },
             {

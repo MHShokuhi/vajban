@@ -18,6 +18,8 @@ import {
 } from "../../web/src/lint-setup";
 
 export { loadSpellingLexicon };
+// the OCR mode (1.11.0): the words of a scanned text the checker cannot read; no settings, no page state
+export { ocrSuspects } from "../../textlint-rule-preset-farhangestan/src/util/ocr";
 
 const kernel = new TextlintKernel();
 

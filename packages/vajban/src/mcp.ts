@@ -5,7 +5,7 @@
  * A small JSON-RPC 2.0 server written by hand (newline-delimited messages on stdin/stdout): initialize, ping,
  * tools/list, tools/call. Logs go to stderr only, never stdout.
  */
-import type { CheckOptions, FixOptions, Issue } from "../types/index";
+import type { CheckOptions, FixOptions, Issue, OcrKind } from "../types/index";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const vajban: typeof import("./index") = require("./index.cjs");
@@ -63,8 +63,42 @@ const TOOLS = [
             required: ["text"]
         },
         annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    {
+        name: "find_ocr_errors",
+        title: "Find OCR errors in Persian text (واج‌بان)",
+        description:
+            "For Persian text from OCR (a scanned book or page): lists only the words the text likely gets wrong, each with " +
+            "the words around it and what it may be. Kinds: broken (a word cut by a space: «شرو ع» → «شروع»), joined (words " +
+            "run together: «ازارتباط» → «از ارتباط»), letters (letters OCR confuses: «جادوثی» → «جادویی», «خسودم» → «خودم»), " +
+            "old («ب» joined as old books print it: «بدیوار»; likely as written), unknown (nothing found: judge from the " +
+            "context). The suggestions are guesses: judge each in its context and correct only those. Do not run " +
+            "fix_persian_text on OCR text: its rules trust the words and make OCR text worse. Nothing is changed.",
+        inputSchema: {
+            type: "object",
+            properties: {
+                text: { type: "string", description: "The OCR text" },
+                kinds: {
+                    type: "array",
+                    items: { type: "string", enum: ["broken", "joined", "letters", "old", "unknown"] },
+                    description: "only these kinds (default: all)"
+                }
+            },
+            required: ["text"]
+        },
+        annotations: { readOnlyHint: true, openWorldHint: false }
     }
 ];
+
+const OCR_LABEL: Record<OcrKind, string> = { broken: "شکسته", joined: "چسبیده", letters: "حرف", old: "املای قدیم", unknown: "ناشناخته" };
+/** The words around a suspect, on one line (about four words a side). */
+function contextOf(text: string, start: number, end: number): string {
+    const before = text.slice(Math.max(0, start - 40), start).replace(/\s+/g, " ");
+    const after = text.slice(end, end + 40).replace(/\s+/g, " ");
+    const b = before.length === 40 && start > 40 ? before.slice(before.indexOf(" ") + 1) : before;
+    const a = after.length === 40 ? after.slice(0, after.lastIndexOf(" ")) : after;
+    return (b + text.slice(start, end) + a).trim();
+}
 
 type Args = Record<string, unknown>;
 
@@ -117,6 +151,16 @@ async function callTool(name: string, a: Args) {
             structuredContent: { text: r.text, applied: r.applied.map(brief) }
         };
     }
+    if (name === "find_ocr_errors") {
+        const want = Array.isArray(a.kinds) && a.kinds.length ? new Set(a.kinds.map(String)) : null;
+        const found = (await vajban.ocr(a.text)).filter((s) => !want || want.has(s.kind));
+        const rows = found.map((s) => ({ ...s, context: contextOf(a.text as string, s.start, s.end) }));
+        const lines = rows.map(
+            (s, n) => `${n + 1}. [${OCR_LABEL[s.kind]}] «${s.text}»${s.suggestions.length ? ` ← ${s.suggestions.map((x) => `«${x}»`).join(" یا ")}` : ""} — …${s.context}…`
+        );
+        const head = rows.length ? `${rows.length} کلمهٔ مشکوک:` : "کلمهٔ مشکوکی پیدا نشد.";
+        return { content: [{ type: "text", text: [head, ...lines].join("\n") }], structuredContent: { suspects: rows } };
+    }
     throw { code: -32602, message: `unknown tool: ${name}` };
 }
 
@@ -137,7 +181,8 @@ async function handle(m: { id?: number | string | null; method?: string; params?
                     serverInfo: { name: "vajban", title: "واج‌بان", version: vajban.version },
                     instructions:
                         "Persian orthography by «دستور خطّ فارسی» (vajban.com). Call fix_persian_text on Persian text before " +
-                        "showing it to the user; call check_persian_text to list every issue with its reason."
+                        "showing it to the user; call check_persian_text to list every issue with its reason. For OCR text " +
+                        "(a scanned book), call find_ocr_errors instead and correct only the words it lists."
                 };
                 vajban.ready().catch(() => {}); // load the lexicon while the client finishes its handshake
                 break;

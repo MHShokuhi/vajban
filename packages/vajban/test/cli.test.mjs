@@ -139,8 +139,22 @@ test("colour: on with --color or FORCE_COLOR, off with NO_COLOR or --no-color", 
     assert.ok(!vajban(["--no-color"], { input: BAD, env: { FORCE_COLOR: "1" } }).out.includes("\x1b["));
 });
 
+test("--ocr: the suspect words with what they may be and the words around them; exit status 1 if any", () => {
+    const ocrText = "من شرو ع کردم و بدیوار تکیه دادم.\n";
+    const r = vajban(["--ocr", "--no-color"], { input: ocrText });
+    assert.equal(r.code, 1);
+    assert.ok(r.out.startsWith("<stdin>\n  1:4   broken   \u200eشرو ع\u200e → \u200eشروع\u200e\n"), r.out);
+    assert.match(r.out, /1:17 {2}old/);
+    assert.match(r.out, /2 suspect words: 1 broken, 1 old\n$/);
+    const j = JSON.parse(vajban(["--ocr", "--json", "--kinds", "old"], { input: ocrText }).out);
+    assert.deepEqual(j, [{ file: "<stdin>", suspects: [{ start: 16, end: 22, text: "بدیوار", kind: "old", suggestions: ["به دیوار"], line: 1, column: 17, context: "من شرو ع کردم و بدیوار تکیه دادم." }] }]);
+    const clean = vajban(["--ocr"], { input: GOOD });
+    assert.equal(clean.code, 0);
+    assert.equal(clean.out, "no suspect words\n");
+});
+
 test("usage and file errors: exit status 2", () => {
-    for (const args of [["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
+    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--fix"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
         const r = vajban(args, { input: GOOD });
         assert.equal(r.code, 2, args.join(" "));
         assert.match(r.err, /^vajban: .*\nTry "vajban --help"\.\n$/, args.join(" "));

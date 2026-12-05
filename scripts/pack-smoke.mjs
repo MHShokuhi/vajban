@@ -61,23 +61,26 @@ function vajban(tmp) {
     const fixed = "او می‌رود و کتاب‌ها را می‌خواند.";
     // CommonJS
     const cjs = run("node", ["-e", `
-        const { check, fix, version } = require("vajban");
+        const { check, fix, ocr, version } = require("vajban");
         (async () => {
             const issues = await check(${JSON.stringify(sentence)});
             if (issues.length !== 3 || issues[0].severity !== "error") throw new Error("check: " + JSON.stringify(issues));
             const { text } = await fix(${JSON.stringify(sentence)});
             if (text !== ${JSON.stringify(fixed)}) throw new Error("fix: " + text);
+            const ocrd = await ocr("من شرو ع کردم");
+            if (ocrd.length !== 1 || ocrd[0].kind !== "broken") throw new Error("ocr: " + JSON.stringify(ocrd));
             console.log("require: vajban " + version + ", " + issues.length + " issues, fixed");
         })().catch((e) => { console.error(e); process.exit(1); });`], proj);
     process.stdout.write(cjs);
     // ESM
     writeFileSync(join(proj, "esm.mjs"), `
-        import { check, fix, version } from "vajban";
+        import { check, fix, ocr, version } from "vajban";
         import * as all from "vajban";
         const issues = await check(${JSON.stringify(sentence)});
         if (issues.length !== 3) throw new Error("check: " + JSON.stringify(issues));
         if ((await fix(${JSON.stringify(sentence)})).text !== ${JSON.stringify(fixed)}) throw new Error("fix");
-        if (Object.keys(all).sort().join() !== "check,editingRules,fix,ready,version") throw new Error("exports: " + Object.keys(all));
+        if (Object.keys(all).sort().join() !== "check,editingRules,fix,ocr,ready,version") throw new Error("exports: " + Object.keys(all));
+        if ((await ocr("من شرو ع کردم"))[0]?.suggestions[0] !== "شروع") throw new Error("ocr");
         console.log("import: vajban " + version + ", " + issues.length + " issues, fixed");`);
     process.stdout.write(run("node", ["esm.mjs"], proj));
     // the command, through the bin link
@@ -107,11 +110,13 @@ async function main(): Promise<void> {
     await check("متن", { plural: "never" });
     // @ts-expect-error: level is fix()'s
     await check("متن", { level: "auto" });
-    void first, n, v, rules;
+    const suspects: OcrSuspect[] = await ocr("متن");
+    const kind: OcrKind | undefined = suspects[0]?.kind;
+    void first, n, v, rules, kind;
 }
 void main;
 `;
-    const names = "check, fix, ready, version, editingRules, type Issue, type CheckOptions, type FixResult, type Severity, type EditingRule";
+    const names = "check, fix, ready, version, editingRules, type Issue, type CheckOptions, type FixResult, type Severity, type EditingRule, ocr, type OcrSuspect, type OcrKind";
     writeFileSync(join(proj, "consumer.cts"), consumer(`import { ${names} } from "vajban";`));
     writeFileSync(join(proj, "consumer.mts"), consumer(`import { ${names} } from "vajban";`));
     writeFileSync(join(proj, "consumer.ts"), consumer(`import { ${names} } from "vajban";`));

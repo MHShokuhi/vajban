@@ -40,7 +40,13 @@ for (const args of [[dist("mcp.cjs")], [dist("cli.cjs"), "mcp"]]) {
         s.notify("notifications/initialized");
 
         const list = await s.call("tools/list", {});
-        assert.deepEqual(list.result.tools.map((t) => t.name), ["check_persian_text", "fix_persian_text"]);
+        assert.deepEqual(list.result.tools.map((t) => t.name), ["check_persian_text", "fix_persian_text", "find_ocr_errors"]);
+
+        const ocr = await s.call("tools/call", { name: "find_ocr_errors", arguments: { text: "من شرو ع کردم و بدیوار تکیه دادم.", kinds: ["broken"] } });
+        assert.deepEqual(ocr.result.structuredContent.suspects, [
+            { start: 3, end: 8, text: "شرو ع", kind: "broken", suggestions: ["شروع"], context: "من شرو ع کردم و بدیوار تکیه دادم." }
+        ]);
+        assert.match(ocr.result.content[0].text, /^1 کلمهٔ مشکوک:\n1\. \[شکسته\] «شرو ع» ← «شروع»/);
 
         const checked = await s.call("tools/call", { name: "check_persian_text", arguments: { text: "این كتاب بخصوص خوب است." } });
         const issues = checked.result.structuredContent.issues;

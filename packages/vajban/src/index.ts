@@ -4,7 +4,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { CheckOptions, FixOptions, FixResult, Issue, EditingRule } from "../types/index";
+import type { CheckOptions, FixOptions, FixResult, Issue, EditingRule, OcrSuspect } from "../types/index";
 import type * as Engine from "./page";
 import type { Settings } from "../../web/src/lint-setup";
 
@@ -106,4 +106,11 @@ export async function fix(text: string, options?: FixOptions): Promise<FixResult
     const s = toSettings(options, FIX_KEYS);
     const engine = await load();
     return serial(() => engine.fixText(text, s, options?.level ?? "certain", options?.digits === true));
+}
+
+/** The OCR mode (1.11.0): the words of a scanned text the checker cannot read, each with what it may be. */
+export async function ocr(text: string): Promise<OcrSuspect[]> {
+    textArg(text);
+    const engine = await load();
+    return serial(async () => engine.ocrSuspects(text));
 }

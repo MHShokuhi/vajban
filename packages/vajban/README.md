@@ -73,6 +73,7 @@ await fix("او ميرود و کتاب ها را مي خواند. با این و
 
 - `check(text, options?)` همهٔ کارت‌های سایت را برمی‌گرداند. `auto: true` یعنی سایت این یکی را بی‌پرسش (با «اصلاح خودکار») درست می‌کند.
 - `fix(text, options?)` همان کاری را می‌کند که «درست‌کن» سایت بعد از چسباندن متن: اصلاح‌های خودکار تایپی و سپس همهٔ غلط‌های قطعی. هیچ‌وقت کارت زرد یا آبی، و هیچ‌وقت کارتی را که دو جواب دارد، اعمال نمی‌کند. با `level: "auto"` فقط اصلاح‌های خودکار تایپی.
+- `ocr(text)` برای متن OCR: فقط کلمه‌های مشکوک، هرکدام با دسته و حدسی برای درستش ([متن OCR](#متن-ocr-کتاب-و-صفحهٔ-اسکن‌شده) را ببینید). متن را تغییر نمی‌دهد.
 - `ready()` اختیاری است: قاعده‌ها و واژه‌نامه را از پیش بار می‌کند (کمتر از یک ثانیه).
 
 ## خط فرمان
@@ -112,6 +113,46 @@ notes.txt
 
 اگر غلط قطعی پیدا شود، کد خروج ۱ است (برای CI). همهٔ گزینه‌ها: `npx vajban --help`.
 
+## متن OCR (کتاب و صفحهٔ اسکن‌شده)
+
+اصلاح کل متن OCR با قاعده‌های معمولی کار را خراب‌تر می‌کند، چون قاعده‌ها به کلمه‌ها اعتماد می‌کنند و کلمه‌های OCR جور دیگری غلط‌اند. حالت `--ocr` چیزی را عوض نمی‌کند. فقط کلمه‌هایی را فهرست می‌کند که هیچ بخشی از واج‌بان آن‌ها را نمی‌شناسد، و کلمه‌های آشنایی که به احتمال زیاد دو کلمهٔ چسبیده‌اند («راکه»)، با چند کلمهٔ پیش و پس از آن‌ها و حدسی برای درستشان. بیشتر متن OCR درست است، پس فهرست کوتاه است و می‌شود فقط همین‌ها را برای یک مدل قوی فرستاد.
+
+</div>
+
+```sh
+npx vajban --ocr book.txt                       # فهرست کلمه‌های مشکوک
+npx vajban --ocr --json book.txt                # همراه با متن اطراف، برای فرستادن به مدل
+npx vajban --ocr --kinds broken,letters,unknown book.txt
+```
+
+```text
+book.txt
+  1:50  joined   راکه → را که
+        چسبیده: …یکی از این پیش آمدها می‌پردازم، آنچه راکه ازارتباط وقایع در نظرم مانده بنویسم.…
+  1:55  joined   ازارتباط → از ارتباط
+        چسبیده: …از این پیش آمدها می‌پردازم، آنچه راکه ازارتباط وقایع در نظرم مانده بنویسم. ولی…
+  2:5   joined   یادگارچشمهای → یادگار چشمهای
+        چسبیده: …وقایع در نظرم مانده بنویسم. ولی یادگارچشمهای جادوثی یا شرارهٔ کشندهٔ چشمهایش در…
+  2:18  letters  جادوثی → جادویی
+        حرف: …در نظرم مانده بنویسم. ولی یادگارچشمهای جادوثی یا شرارهٔ کشندهٔ چشمهایش در زندگی من…
+  3:29  broken   شرو ع → شروع
+        شکسته: …من ماند. بعضی هستند که از بیست سالگی شرو ع بجان کندن می‌کنند.…
+
+5 suspect words: 1 broken, 3 joined, 1 letters
+```
+
+<div dir="rtl">
+
+پنج دسته:
+
+- `broken` (شکسته): کلمه‌ای که فاصله وسطش افتاده: «شرو ع» ← «شروع»، «جلور فتم» ← «جلو رفتم»؛
+- `joined` (چسبیده): کلمه‌هایی که فاصلهٔ بینشان افتاده: «ازارتباط» ← «از ارتباط»، «راکه» ← «را که»؛ یا به جای فاصله نیم‌فاصله گرفته‌اند: «حمامی‌که» ← «حمامی که»؛
+- `letters` (حرف): حرف‌هایی که OCR با هم اشتباه می‌گیرد («جادوثی» ← «جادویی»، «چراع» ← «چراغ»)، «س» اضافه («خسودم» ← «خودم») و حرف آخرِ افتاده («ترسنا» ← «ترسناک»)؛
+- `old` (املای قدیم): «ب» چسبیده و کلمه‌های چسبیده، آن‌طور که کتاب‌های چاپ قدیم می‌نوشتند («بدیوار»، «یکنفر»): احتمالاً غلط OCR نیست؛
+- `unknown` (ناشناخته): چیزی پیدا نشد؛ کلمهٔ نادر، نام، یا کلمه‌ای که OCR بیش از حد خرابش کرده. کار مدل همین‌جاست.
+
+پیشنهادها حدس‌اند و باید در متن سنجیده شوند. در کد: `await ocr(text)`، و در MCP ابزار `find_ocr_errors`.
+
 ## استفاده در هوش مصنوعی (MCP)
 
 واج‌بان یک سرور MCP هم دارد تا Claude، Cursor، VS Code و هر برنامهٔ هوش مصنوعی دیگری که MCP را می‌شناسد، متن فارسی را با همین موتور بررسی و اصلاح کند. همه‌چیز روی کامپیوتر خودتان اجرا می‌شود و متن جایی فرستاده نمی‌شود. Node.js 22 یا بالاتر لازم است.
@@ -128,10 +169,11 @@ notes.txt
 
 در Claude Code: `claude mcp add vajban -- npx -y vajban mcp`
 
-دو ابزار می‌دهد:
+سه ابزار می‌دهد:
 
 - `check_persian_text`: همهٔ ایرادها با رنگ (قرمز، زرد، آبی)، توضیح فارسی، منبع کتاب و پیشنهاد اصلاح؛
-- `fix_persian_text`: متن اصلاح‌شده، مثل «درست‌کن» سایت (فقط اصلاح‌های قطعی)، با فهرست تغییرها.
+- `fix_persian_text`: متن اصلاح‌شده، مثل «درست‌کن» سایت (فقط اصلاح‌های قطعی)، با فهرست تغییرها؛
+- `find_ocr_errors`: برای متن OCR، فقط کلمه‌های مشکوک با متن اطرافشان، تا مدل فقط همان‌ها را اصلاح کند.
 
 ## تنظیم‌ها
 
@@ -190,6 +232,7 @@ const { text, applied } = await fix("او ميرود و کتاب ها را مي 
 
 - **`check(text, options?) → Promise<Issue[]>`**: every card the site shows, in text order.
 - **`fix(text, options?) → Promise<{ text, applied }>`**: what the site's «درست‌کن» makes after a paste: the silent typing fixes, then every certain (red) fix. Never a yellow or blue finding, never a red one with two answers. `applied` lists the fixes in the order they were made; each one's `start`/`end` refer to the text just before it.
+- **`ocr(text) → Promise<OcrSuspect[]>`**: for OCR text, only the suspect words, each `{ start, end, text, kind, suggestions }` (see Command line). Changes nothing.
 - **`ready() → Promise<void>`**: optional; loads the rules and the spelling lexicon ahead of the first call (under a second).
 - **`editingRules`**, **`version`**.
 
@@ -231,13 +274,15 @@ npx vajban --fix --stdout notes.txt  # print the fixed text
 cat notes.txt | npx vajban --json    # stdin, JSON output
 ```
 
-Options: `--fix`, `--stdout`, `--level certain|auto`, `--digits`, `--json`, `--plural <mode>`, `--colloquial`, `--register <r>`, `--no-editing`, `--editing-off <rules>`, `--color`/`--no-color`, `--version`, `--help`. The exit status is 1 when an error (red) is found (after `--fix`: when one is left), 2 on a usage or file error, else 0. The output puts the position and severity first and each Persian part between left-to-right marks, so terminals with and without bidi support keep it in order.
+For OCR text (a scanned book): `npx vajban --ocr book.txt` changes nothing and lists only the words no part of the checker accounts for, and known words likelier two run together, each with its kind (`broken`: cut by a space; `joined`: words run together, or a space printed as a ZWNJ; `letters`: letters OCR confuses, an «س» too many, a last letter lost; `old`: «ب» or words joined as old books print them; `unknown`: nothing found), guesses for what it may be, and the words around it, so only those need a strong model. `--json` for the list as data, `--kinds <list>` to keep some kinds; in code, `await ocr(text)`. Correcting OCR text with `--fix` makes it worse: the rules trust the words.
+
+Options: `--fix`, `--stdout`, `--level certain|auto`, `--digits`, `--json`, `--plural <mode>`, `--colloquial`, `--register <r>`, `--no-editing`, `--editing-off <rules>`, `--ocr`, `--kinds <list>`, `--color`/`--no-color`, `--version`, `--help`. The exit status is 1 when an error (red) is found (after `--fix`: when one is left), 2 on a usage or file error, else 0. The output puts the position and severity first and each Persian part between left-to-right marks, so terminals with and without bidi support keep it in order.
 
 ### MCP server
 
-`npx -y vajban mcp` runs a Model Context Protocol server on stdio, with two tools: `check_persian_text` (every issue,
-with severity, explanation, source and replacements) and `fix_persian_text` (the certain fixes, as the site's
-«درست‌کن»). Add it to Claude Desktop, Cursor or VS Code as
+`npx -y vajban mcp` runs a Model Context Protocol server on stdio, with three tools: `check_persian_text` (every issue,
+with severity, explanation, source and replacements), `fix_persian_text` (the certain fixes, as the site's
+«درست‌کن») and `find_ocr_errors` (for OCR text: only the suspect words, with the words around them). Add it to Claude Desktop, Cursor or VS Code as
 `{ "mcpServers": { "vajban": { "command": "npx", "args": ["-y", "vajban", "mcp"] } } }`, or in Claude Code with
 `claude mcp add vajban -- npx -y vajban mcp`. Everything runs locally.
 

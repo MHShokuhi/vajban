@@ -64,7 +64,7 @@ await build({ ...common, entryPoints: [at("src/mcp.ts")], outfile: at("dist/mcp.
 // ESM: the same module (one engine, one queue), its exports named
 writeFileSync(
     at("dist/index.mjs"),
-    'import vajban from "./index.cjs";\nexport const { check, fix, ready, editingRules, version } = vajban;\n'
+    'import vajban from "./index.cjs";\nexport const { check, fix, ocr, ready, editingRules, version } = vajban;\n'
 );
 const types = readFileSync(at("types/index.d.ts"), "utf8");
 writeFileSync(at("dist/index.d.cts"), types);

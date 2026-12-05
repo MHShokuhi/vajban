@@ -168,6 +168,56 @@ export declare function check(text: string, options?: CheckOptions): Promise<Iss
 export declare function fix(text: string, options?: FixOptions): Promise<FixResult>;
 
 /**
+ * What a suspect word of an OCR text may be:
+ * - `"broken"`: a word a space cut in two («شرو ع» ← «شروع»، «جلور فتم» ← «جلو رفتم»);
+ * - `"joined"`: words run together («ازارتباط» ← «از ارتباط»، «راکه» ← «را که»), or a space printed as a ZWNJ
+ *   («حمامی‌که» ← «حمامی که»);
+ * - `"letters"`: letters OCR takes one for another, an «س» too many, a last letter lost («جادوثی» ← «جادویی»،
+ *   «خسودم» ← «خودم»، «ترسنا» ← «ترسناک»);
+ * - `"old"`: «ب» joined to a word, or words run together, as books printed before the 1970s did («بدیوار» ← «به دیوار»،
+ *   «یکنفر» ← «یک نفر»): likely the text as written, not an OCR error;
+ * - `"unknown"`: nothing found: a rare word, a name, or a word OCR broke beyond guessing.
+ */
+export type OcrKind = "broken" | "joined" | "letters" | "old" | "unknown";
+
+/** One suspect word (or two, for `"broken"`) of an OCR text. */
+export interface OcrSuspect {
+    /** Start of the word in the text (UTF-16 offset, inclusive). */
+    start: number;
+    /** End of the word (UTF-16 offset, exclusive). */
+    end: number;
+    /** `text.slice(start, end)`. */
+    text: string;
+    kind: OcrKind;
+    /**
+     * What it may be, likeliest first: guesses to judge in context, by a model or a reader, never fixes to make
+     * blindly. Empty when nothing was found.
+     */
+    suggestions: string[];
+}
+
+/**
+ * The OCR mode: the words of a scanned text that no part of the checker accounts for, each with what it may be.
+ *
+ * Correcting a whole OCR text with {@link fix} makes it worse: the rules trust the words, and OCR's words are wrong in
+ * ways no writer's are. Most of an OCR text is right; this lists only what is not, so only that needs a strong model
+ * (send each suspect with a few words around it). Runs locally; nothing is changed.
+ *
+ * @param text The OCR text.
+ * @returns The suspects, in text order.
+ * @throws {TypeError} If `text` is not a string.
+ *
+ * @example
+ * ```js
+ * await ocr("من شرو ع کردم ازارتباط وجسود");
+ * // [{ start: 3, end: 8, text: "شرو ع", kind: "broken", suggestions: ["شروع"] },
+ * //  { start: 14, end: 22, text: "ازارتباط", kind: "joined", suggestions: ["از ارتباط"] },
+ * //  { start: 23, end: 28, text: "وجسود", kind: "letters", suggestions: ["وجود"] }]
+ * ```
+ */
+export declare function ocr(text: string): Promise<OcrSuspect[]>;
+
+/**
  * Load the rules and the spelling lexicon now. Optional: {@link check} and {@link fix} wait for it themselves; call it
  * early to take the loading time (under a second) out of the first check.
  */

@@ -13,8 +13,8 @@ const brief = (issues) => issues.map((i) => [i.text, i.severity, i.replacements,
 
 test("exports: the same module through require and import", async () => {
     const esm = await import("../dist/index.mjs");
-    for (const name of ["check", "fix", "ready", "editingRules", "version"]) assert.equal(esm[name], vajban[name], name);
-    assert.deepEqual(Object.keys(esm).sort(), ["check", "editingRules", "fix", "ready", "version"]);
+    for (const name of ["check", "fix", "ocr", "ready", "editingRules", "version"]) assert.equal(esm[name], vajban[name], name);
+    assert.deepEqual(Object.keys(esm).sort(), ["check", "editingRules", "fix", "ocr", "ready", "version"]);
     assert.equal(vajban.version, pkg.version);
     assert.equal(vajban.editingRules.length, 11);
     assert.ok(Object.isFrozen(vajban.editingRules));
@@ -172,4 +172,39 @@ test("dist: minified, no source maps", () => {
         // (minified: the line breaks left are those inside template strings)
         assert.ok(js.length / js.split("\n").length > 150 && !/\n {4}\S/.test(js.replace(/`[^`]*`/g, "")), `${f} is not minified`);
     }
+});
+
+test("ocr(): the words of an OCR text the checker cannot read, each with what it may be", async () => {
+    // from the OCR of a book (بوف کور): a word cut by a space, words run together, letters OCR confuses, an «س» too
+    // many, a last letter lost, «ب» joined as old books print it, a word nothing accounts for
+    const text = "من شرو ع کردم ازارتباط و دادهکه جادوثی خسودم ترسنا چراع بدیوار خنزر در ختهای جلور فتم. این متن درست است.";
+    const got = (await vajban.ocr(text)).map((s) => [s.text, s.kind, s.suggestions[0]]);
+    assert.deepEqual(got, [
+        ["شرو ع", "broken", "شروع"],
+        ["ازارتباط", "joined", "از ارتباط"],
+        ["دادهکه", "joined", "داده که"],
+        ["جادوثی", "letters", "جادویی"],
+        ["خسودم", "letters", "خودم"],
+        ["ترسنا", "letters", "ترسناک"],
+        ["چراع", "letters", "چراغ"],
+        ["بدیوار", "old", "به دیوار"],
+        ["خنزر", "unknown", undefined],
+        ["در ختهای", "broken", "درختهای"],
+        ["جلور فتم", "broken", "جلو رفتم"]
+    ]);
+    for (const s of await vajban.ocr(text)) assert.equal(text.slice(s.start, s.end), s.text);
+    // words the lexicon has from its corpus, which has OCR's errors too; a space printed as a ZWNJ; «می» run into the word
+    // before its verb; words run together as old books print them; and verbs with «بر/در», compounds, «به» kept
+    const known = "آنچه راکه دیدم درحالت خواب استاد حمامی‌که آب ریخت سرمیکشیدم رانمیدانستم یکنفر آمد. برداشتم و درآمد، قدیمی‌ترین شبکه‌ها و آب‌وهوای باهوش.";
+    assert.deepEqual((await vajban.ocr(known)).map((s) => [s.text, s.kind, s.suggestions[0]]), [
+        ["راکه", "joined", "را که"],
+        ["درحالت", "joined", "در حالت"],
+        ["حمامی‌که", "joined", "حمامی که"],
+        ["سرمیکشیدم", "joined", "سر می‌کشیدم"],
+        ["رانمیدانستم", "joined", "را نمی‌دانستم"],
+        ["یکنفر", "old", "یک نفر"]
+    ]);
+    // a clean text: nothing; spoken words, names and words with affixes are known
+    assert.deepEqual(await vajban.ocr("این متن درست است و من کتاب‌هایم را برداشتم. گفتم نمیدونم."), []);
+    await assert.rejects(vajban.ocr(1), TypeError);
 });

@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { explainChange } from "../../web/src/labels";
-import type { CheckOptions, FixOptions, Issue, EditingRule } from "../types/index";
+import type { CheckOptions, FixOptions, Issue, EditingRule, OcrKind, OcrSuspect } from "../types/index";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const vajban: typeof import("./index") = require("./index.cjs");
@@ -29,12 +29,18 @@ Options:
   --no-editing          turn language editing (ویرایش زبانی) off
   --editing-off <list>  turn single editing rules off, comma-separated
                         (${vajban.editingRules.join(", ")})
+  --ocr                 the OCR mode: list only the words a scanned text gets wrong (cut by a space,
+                        run together, letters OCR confuses, unknown), each with what it may be and
+                        the words around it, to send to a strong model; nothing is changed
+  --kinds <list>        with --ocr: only these kinds, comma-separated
+                        (broken, joined, letters, old, unknown; default: all)
   --color, --no-color   force colours on or off (default: on for a terminal; NO_COLOR is honoured)
   -v, --version         print the version
   mcp                   run as an MCP server on stdio (for Claude, Cursor, VS Code…)
   -h, --help            print this help
 
-Exit status: 0 if no error (red) was found, 1 if one was (after --fix: if one is left), 2 on a usage or file error.
+Exit status: 0 if no error (red) was found, 1 if one was (after --fix: if one is left; with --ocr: if a word was
+listed), 2 on a usage or file error.
 
 https://vajban.com`;
 
@@ -60,6 +66,8 @@ function main(argv: string[]): Promise<number> | number {
                 colloquial: { type: "boolean" },
                 register: { type: "string" },
                 "no-editing": { type: "boolean" },
+                ocr: { type: "boolean" },
+                kinds: { type: "string" },
                 "editing-off": { type: "string" },
                 color: { type: "boolean" },
                 "no-color": { type: "boolean" },
@@ -80,6 +88,16 @@ function main(argv: string[]): Promise<number> | number {
         return 0;
     }
     if (!o.fix && (o.stdout || o.level !== undefined || o.digits)) return usage("--stdout, --level and --digits go with --fix");
+    if (!o.ocr && o.kinds !== undefined) return usage("--kinds goes with --ocr");
+    if (o.ocr && (o.fix || o.plural !== undefined || o.colloquial || o.register !== undefined || o["no-editing"] || o["editing-off"])) return usage("--ocr takes no settings and makes no fix");
+    let kinds: Set<OcrKind> | null = null;
+    if (o.kinds !== undefined) {
+        const all: OcrKind[] = ["broken", "joined", "letters", "old", "unknown"];
+        const asked = o.kinds.split(",").map((k) => k.trim()).filter(Boolean);
+        const bad = asked.find((k) => !all.includes(k as OcrKind));
+        if (bad !== undefined || !asked.length) return usage(`--kinds: one or more of ${all.join(", ")}`);
+        kinds = new Set(asked as OcrKind[]);
+    }
     const options: FixOptions = {};
     if (o.plural !== undefined) options.plural = o.plural as FixOptions["plural"];
     if (o.register !== undefined) options.register = o.register as FixOptions["register"];
@@ -92,6 +110,7 @@ function main(argv: string[]): Promise<number> | number {
     const color = o["no-color"] ? false : o.color ? true : !("NO_COLOR" in env && env.NO_COLOR !== "") && (env.FORCE_COLOR ? env.FORCE_COLOR !== "0" : !!process.stdout.isTTY && env.TERM !== "dumb");
     const files = args.positionals.length ? args.positionals : ["-"];
     if (files.filter((f) => f === "-").length > 1) return usage('stdin ("-") can be read only once');
+    if (o.ocr) return runOcr(files, kinds, !!o.json, color);
     return run(files, options, !!o.fix, !!o.stdout, !!o.json, color);
 }
 
@@ -157,6 +176,57 @@ async function run(files: string[], options: FixOptions, fixing: boolean, toStdo
         summary(results, color, fixing);
     }
     return failed ? 2 : errors ? 1 : 0;
+}
+
+type OcrRow = OcrSuspect & { line: number; column: number; context: string };
+/** The words around a suspect, on one line: what a model needs to judge it (about four words a side). */
+function contextOf(text: string, start: number, end: number): string {
+    const before = text.slice(Math.max(0, start - 40), start).replace(/\s+/g, " ");
+    const after = text.slice(end, end + 40).replace(/\s+/g, " ");
+    const b = before.length === 40 && start > 40 ? before.slice(before.indexOf(" ") + 1) : before;
+    const a = after.length === 40 ? after.slice(0, after.lastIndexOf(" ")) : after;
+    return (b + text.slice(start, end) + a).trim();
+}
+const OCR_LABEL: Record<OcrKind, string> = { broken: "شکسته", joined: "چسبیده", letters: "حرف", old: "املای قدیم", unknown: "ناشناخته" };
+
+async function runOcr(files: string[], kinds: Set<OcrKind> | null, json: boolean, color: boolean): Promise<number> {
+    const rows: Array<{ file: string; suspects: OcrRow[] }> = [];
+    let failed = false;
+    for (const file of files) {
+        const name = file === "-" ? "<stdin>" : file;
+        let text: string;
+        try {
+            text = readFileSync(file === "-" ? 0 : file, "utf8").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+        } catch (e) {
+            process.stderr.write(`vajban: ${name}: ${(e as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : (e as Error).message}\n`);
+            failed = true;
+            continue;
+        }
+        const found = (await vajban.ocr(text)).filter((s) => !kinds || kinds.has(s.kind));
+        const suspects = withLines(text, found as unknown as Issue[]).map((s) => ({ ...(s as unknown as OcrRow), context: contextOf(text, s.start, s.end) }));
+        rows.push({ file: name, suspects });
+        if (!json && suspects.length) {
+            process.stdout.write(paint(color, name, "underline") + "\n");
+            const pos = suspects.map((s) => `${s.line}:${s.column}`);
+            const wPos = Math.max(0, ...pos.map((p) => p.length));
+            const pad = LRM + " ".repeat(wPos + 4);
+            suspects.forEach((s, k) => {
+                const tint = s.kind === "unknown" ? "red" : s.kind === "old" ? "dim" : "yellow";
+                const what = s.suggestions.length ? `${iso(s.text)} → ${s.suggestions.map(iso).join(" | ")}` : iso(s.text);
+                process.stdout.write(`  ${pos[k].padEnd(wPos)}  ${paint(color, s.kind.padEnd(8), tint)} ${what}\n`);
+                process.stdout.write(`${pad}${paint(color, iso(`${OCR_LABEL[s.kind]}: …${shown(s.context)}…`), "dim")}\n`);
+            });
+            process.stdout.write("\n");
+        }
+    }
+    const all = rows.flatMap((r) => r.suspects);
+    if (json) process.stdout.write(JSON.stringify(rows, null, 2) + "\n");
+    else {
+        const by = (["broken", "joined", "letters", "old", "unknown"] as OcrKind[]).map((k) => [k, all.filter((s) => s.kind === k).length] as const).filter(([, n]) => n);
+        const files = rows.length > 1 ? ` in ${rows.length} files` : "";
+        process.stdout.write(all.length ? `${all.length} suspect word${all.length === 1 ? "" : "s"}${files}: ${by.map(([k, n]) => `${n} ${k}`).join(", ")}\n` : `no suspect words${files}\n`);
+    }
+    return failed ? 2 : all.length ? 1 : 0;
 }
 
 const SGR = { red: 31, yellow: 33, blue: 34, dim: 2, bold: 1, underline: 4 } as const;

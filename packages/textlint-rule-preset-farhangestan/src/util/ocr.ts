@@ -1,5 +1,5 @@
 /**
- * The OCR mode (1.11.0): the words of a scanned text the checker cannot read, for a strong model to correct.
+ * The OCR mode (1.11.0; ocrFix 1.12.0): the words of a scanned text the checker cannot read, for a strong model to correct.
  *
  * Correcting a whole OCR text with the ordinary rules makes it worse (the rules trust the words; OCR's words are wrong in
  * ways no writer's are). This mode only lists: every word no part of the checker accounts for, and the words it knows that
@@ -202,6 +202,9 @@ export function createOcr() {
         return [...seen].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, b]) => ({ s, b }));
     }
 
+    /** A reading's words read once more for words run together («تاآنجاکه» → «تا آنجاکه» → «تا آنجا که»). */
+    const again = (r: string) => r.split(" ").map((w) => (w.length >= 3 && fine(w) && hiddenJoin(w)?.s) || w).join(" ");
+
     /** What a word may be: for a word the checker does not know, words run together or letters confused; for one it knows,
      * words run together only («راکه»، «حمامی‌که»). */
     function solo(w: string): { kind: OcrKind; suggestions: string[] } {
@@ -221,7 +224,7 @@ export function createOcr() {
                 if (!h || (at > 0 && h.s.startsWith("و "))) return x;
                 split_ = true;
                 old &&= h.old;
-                return h.s;
+                return again(h.s);
             }
             const sp = split(x);
             const L = letters(x);
@@ -231,7 +234,7 @@ export function createOcr() {
                 // name: «فلوئوروشیمی», «نیتروباکتر») as two run together; a guess, not a finding
                 weak ||= !sp.fn && score(sp) < 5;
                 old &&= sp.old;
-                return sp.s;
+                return again(sp.s);
             }
             if (!L.length) return null;
             lettered = { at, all: L.map((l) => l.s) };
@@ -250,7 +253,11 @@ export function createOcr() {
             }
         });
         // a space OCR printed as a ZWNJ
-        const seps = parts.slice(1).map((b, at) => (read[at] !== parts[at] && read[at]?.endsWith(" می") ? ZWNJ : zwnjForSpace(parts[at], b) ? " " : ZWNJ));
+        // (between the words as read: «وخواهم‌داشت» is «و خواهم» and «داشت»)
+        const edge = (x: string | null, y: string, last: boolean) => { const ws = (x ?? y).split(" "); return last ? ws[ws.length - 1] : ws[0]; };
+        const seps = parts.slice(1).map((b, at) =>
+            read[at] !== parts[at] && read[at]?.endsWith(" می") ? ZWNJ : zwnjForSpace(edge(read[at], parts[at], true), edge(read[at + 1], b, false)) ? " " : ZWNJ
+        );
         const spaced = seps.includes(" ");
         const join = (xs: Array<string | null>) => xs.map((x, at) => (at ? seps[at - 1] : "") + x).join("");
         const changed = read.every((x) => x !== null) && (spaced || read.some((x, at) => x !== parts[at]));

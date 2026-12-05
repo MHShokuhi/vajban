@@ -217,6 +217,52 @@ export interface OcrSuspect {
  */
 export declare function ocr(text: string): Promise<OcrSuspect[]>;
 
+/** Options for {@link ocrFix}. */
+export interface OcrFixOptions {
+    /**
+     * Put in every first suggestion of the kinds. Default `false`, the careful fix: only a suspect with one guess,
+     * whose guess moves only spaces and ZWNJs (no letter added, removed or changed) and sets no two joining letters
+     * apart («ازارتباط» → «از ارتباط» yes; «منکه» → «من که», «بهمین» → «به مین» no: likelier the printed spelling or a
+     * wrong guess than OCR's). With the careful fix `letters` and `old` change nothing.
+     */
+    loose?: boolean;
+    /**
+     * The kinds to fix. Default `["joined", "broken"]`: on a whole book the careful fixes were 82% exactly right, 12%
+     * half right, 3% wrong, 2% on a sound word (loose: 81%, 13%, 4%, 2%). `letters` is less sure, `old` is the old
+     * books' spelling, not OCR's; both change something only with `loose`.
+     */
+    kinds?: OcrKind[];
+}
+
+/** What {@link ocrFix} did. */
+export interface OcrFixResult {
+    /** The text with the suggestions put in. */
+    text: string;
+    /** The suspects whose suggestion was put in (offsets into the text given, not the result). */
+    applied: OcrSuspect[];
+    /** The other suspects, to judge by a model or a reader (offsets into the text given). */
+    skipped: OcrSuspect[];
+}
+
+/**
+ * The OCR mode, fixing: {@link ocr}'s suggestions for the sure kinds put in the text, carefully (see
+ * {@link OcrFixOptions.loose}), the rest returned to judge. For a pipeline that OCRs books and publishes them: run it
+ * after the OCR, keep the raw text, publish the result, and send `skipped` (with the words around each) to a strong
+ * model or a reader if you can. It fixes OCR's errors, not the spelling: for that run {@link fix} after it, never on
+ * raw OCR.
+ * Runs locally, no server.
+ *
+ * @param text The OCR text (a page or a chapter at a time is best).
+ * @throws {TypeError} If `text` is not a string or a kind is unknown.
+ *
+ * @example
+ * ```js
+ * const { text } = await ocrFix("من شرو ع کردم ازارتباط و آنچه راکه دیدم.");
+ * // "من شروع کردم از ارتباط و آنچه را که دیدم."
+ * ```
+ */
+export declare function ocrFix(text: string, options?: OcrFixOptions): Promise<OcrFixResult>;
+
 /**
  * Load the rules and the spelling lexicon now. Optional: {@link check} and {@link fix} wait for it themselves; call it
  * early to take the loading time (under a second) out of the first check.

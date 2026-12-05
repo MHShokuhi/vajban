@@ -23,6 +23,20 @@ Apply the fixes, then look at the warnings and suggestions yourself: take the on
 the user about real doubts. If the `vajban` MCP tools (`fix_persian_text`, `check_persian_text`) are available,
 use them instead of the shell.
 
+### OCR text (a scanned book or page)
+
+Never run the ordinary `--fix` on raw OCR text: the rules trust the words, and OCR's are wrong in other ways.
+- Fix the sure OCR errors carefully (words run together or cut by a space, a space printed as a ZWNJ; only
+  spacing, only a word's one guess, no joining letters set apart) and list the rest:
+  `npx -y vajban --ocr --fix book.txt` (in place), or `--ocr --fix --stdout` for the text on stdout. In code:
+  `const { text, skipped } = await ocrFix(page)`.
+- Only list, with the words around each, to correct them yourself: `npx -y vajban --ocr --json book.txt`
+  (MCP: `find_ocr_errors`). Judge each guess in context; `old` is the old books' spelling, not an error.
+- On a whole book these fixes were 82% exactly right, 12% half right, 3% wrong. Keep the raw text; correct what
+  is left (`skipped`) yourself when you can. `--loose` puts in every first guess (more fixed, less sure).
+- It does not touch the spelling (a space before «،», «میخواستم», «آنرا»): for that, run the ordinary
+  `npx -y vajban --fix book.txt` after it.
+
 ## 2. Without a shell: the main rules (follow them yourself)
 
 These are the rules that matter most, from «دستور خطّ فارسی» (ویرایش جدید):

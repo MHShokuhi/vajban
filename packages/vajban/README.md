@@ -74,6 +74,7 @@ await fix("او ميرود و کتاب ها را مي خواند. با این و
 - `check(text, options?)` همهٔ کارت‌های سایت را برمی‌گرداند. `auto: true` یعنی سایت این یکی را بی‌پرسش (با «اصلاح خودکار») درست می‌کند.
 - `fix(text, options?)` همان کاری را می‌کند که «درست‌کن» سایت بعد از چسباندن متن: اصلاح‌های خودکار تایپی و سپس همهٔ غلط‌های قطعی. هیچ‌وقت کارت زرد یا آبی، و هیچ‌وقت کارتی را که دو جواب دارد، اعمال نمی‌کند. با `level: "auto"` فقط اصلاح‌های خودکار تایپی.
 - `ocr(text)` برای متن OCR: فقط کلمه‌های مشکوک، هرکدام با دسته و حدسی برای درستش ([متن OCR](#متن-ocr-کتاب-و-صفحهٔ-اسکن‌شده) را ببینید). متن را تغییر نمی‌دهد.
+- `ocrFix(text, { kinds?, loose? })` برای متن OCR: با احتیاط فقط فاصله‌های مطمئن (چسبیده و شکسته) را درست می‌کند و بقیه را جدا برمی‌گرداند: `{ text, applied, skipped }`.
 - `ready()` اختیاری است: قاعده‌ها و واژه‌نامه را از پیش بار می‌کند (کمتر از یک ثانیه).
 
 ## خط فرمان
@@ -123,6 +124,9 @@ notes.txt
 npx vajban --ocr book.txt                       # فهرست کلمه‌های مشکوک
 npx vajban --ocr --json book.txt                # همراه با متن اطراف، برای فرستادن به مدل
 npx vajban --ocr --kinds broken,letters,unknown book.txt
+npx vajban --ocr --fix book.txt                 # اصلاح مطمئن‌ها در خود فایل، و فهرست بقیه
+npx vajban --fix book.txt                       # بعد از آن، اگر اصلاح املایی هم می‌خواهید
+npx vajban --ocr --fix --stdout book.txt > book.fixed.txt
 ```
 
 ```text
@@ -152,6 +156,38 @@ book.txt
 - `unknown` (ناشناخته): چیزی پیدا نشد؛ کلمهٔ نادر، نام، یا کلمه‌ای که OCR بیش از حد خرابش کرده. کار مدل همین‌جاست.
 
 پیشنهادها حدس‌اند و باید در متن سنجیده شوند. در کد: `await ocr(text)`، و در MCP ابزار `find_ocr_errors`.
+
+### اصلاح خودکار بعد از OCR (برای پروژه‌ای که کتاب OCR و منتشر می‌کند)
+
+`--ocr --fix` (و در کد `ocrFix`) از دو دستهٔ مطمئن، `joined` و `broken`، فقط پیشنهادی را در متن می‌گذارد که (۱) تنها حدسِ آن کلمه باشد، (۲) فقط فاصله و نیم‌فاصله را جابه‌جا کند و حرفی را عوض نکند، و (۳) دو حرفِ به‌هم‌چسبیده را از هم جدا نکند. OCR فاصله را جایی گم می‌کند که حرف‌ها به هم نمی‌چسبند («ازارتباط»، «راکه»)؛ دو حرفِ چسبیده («منکه»، «بقدرکافی») بیشتر املای خودِ چاپ است یا حدسِ غلط («بهمین» ← «به مین»). بقیه دست نمی‌خورد. روی یک کتاب کامل (بوف کور، ۲۵ هزار کلمه، در مقایسه با متن چاپی دیگر) این اصلاح‌ها:
+
+- ۸۲٪ کاملاً درست بودند، ۱۲٪ نیمه‌درست (مثلاً یکی از دو جدایی)، ۳٪ غلط، و ۲٪ روی کلمهٔ سالم؛
+- روی هم ۵۲٪ غلط‌های OCR کتاب را درست کردند. غلطِ حرفی می‌ماند، چون خیلی‌هایش کلمهٔ درست دیگری شده‌اند («کوچ» به جای «کوچک»).
+
+`--loose` (در کد `loose: true`) پیشنهاد اولِ همه را می‌گذارد، دسته‌های `letters` و `old` را هم اگر با `--kinds` بخواهید: ۵۷٪ غلط‌ها درست می‌شود، ولی دقت پایین‌تر است (۸۱٪ درست، ۴٪ غلط).
+
+**`ocrFix` املا را درست نمی‌کند، فقط غلط OCR را.** فاصلهٔ پیش از «،»، «میخواستم»، «آنرا» و مانند این‌ها غلط OCR نیستند، شیوهٔ نوشتنِ خودِ چاپ‌اند؛ اگر متن را به «دستور خط» می‌خواهید، بعد از این مرحله `--fix` معمولی (در کد `fix`) را هم اجرا کنید.
+
+پس متن خیلی بهتر می‌شود، ولی بی‌نقص نه. توصیه‌ها:
+
+- متن خام OCR را نگه دارید و نتیجه را جدا ذخیره و منتشر کنید.
+- دسته‌های دیگر را فقط با `--loose --kinds` (در کد `loose` و `kinds`) روشن کنید: `letters` کم‌دقت‌تر است و `old` غلط OCR نیست، فقط املای قدیم است.
+- اگر می‌توانید، `skipped` (یا فهرستی که `--ocr --fix` چاپ می‌کند) را با متن اطرافش به یک مدل قوی یا یک ویراستار بدهید.
+- **`--fix` معمولی (بدون `--ocr`) را روی متن خام OCR اجرا نکنید.** اگر اصلاح املایی هم می‌خواهید (فاصلهٔ پیش از نشانه‌ها، «می»، «ها»، نیم‌فاصله‌ها)، آن را بعد از این مرحله بگذارید.
+- همه‌چیز روی سیستم خودتان اجرا می‌شود و به هیچ سروری، از جمله vajban.com، درخواستی نمی‌رود.
+- متن را صفحه به صفحه یا فصل به فصل بدهید. چند کتاب پشت سر هم در یک پردازش سریع‌تر است (کتاب ۲۵ هزار کلمه‌ای: حدود ۶ ثانیه). اجرای دوباره روی خروجی تقریباً چیزی را عوض نمی‌کند.
+
+</div>
+
+```js
+import { ocrFix, fix } from "vajban";
+
+const { text, applied, skipped } = await ocrFix(page); // با احتیاط؛ { kinds: ["joined", "broken"] } پیش‌فرض است
+// text: متن اصلاح‌شده؛ applied: آنچه عوض شد؛ skipped: بقیه، برای مدل یا ویراستار
+const published = (await fix(text)).text; // اگر اصلاح املایی هم می‌خواهید
+```
+
+<div dir="rtl">
 
 ## استفاده در هوش مصنوعی (MCP)
 
@@ -233,6 +269,7 @@ const { text, applied } = await fix("او ميرود و کتاب ها را مي 
 - **`check(text, options?) → Promise<Issue[]>`**: every card the site shows, in text order.
 - **`fix(text, options?) → Promise<{ text, applied }>`**: what the site's «درست‌کن» makes after a paste: the silent typing fixes, then every certain (red) fix. Never a yellow or blue finding, never a red one with two answers. `applied` lists the fixes in the order they were made; each one's `start`/`end` refer to the text just before it.
 - **`ocr(text) → Promise<OcrSuspect[]>`**: for OCR text, only the suspect words, each `{ start, end, text, kind, suggestions }` (see Command line). Changes nothing.
+- **`ocrFix(text, { kinds?, loose? }) → Promise<{ text, applied, skipped }>`**: for OCR text, carefully: of the sure kinds (`joined`, `broken` by default), a word's guess put in the text only if it is its only guess, moves only spaces and ZWNJs, and sets no two joining letters apart; `loose: true` puts in every first guess. The other suspects are returned in `skipped` (offsets into the text given). It fixes OCR's errors, not the spelling: run `fix` after it for that.
 - **`ready() → Promise<void>`**: optional; loads the rules and the spelling lexicon ahead of the first call (under a second).
 - **`editingRules`**, **`version`**.
 
@@ -276,7 +313,9 @@ cat notes.txt | npx vajban --json    # stdin, JSON output
 
 For OCR text (a scanned book): `npx vajban --ocr book.txt` changes nothing and lists only the words no part of the checker accounts for, and known words likelier two run together, each with its kind (`broken`: cut by a space; `joined`: words run together, or a space printed as a ZWNJ; `letters`: letters OCR confuses, an «س» too many, a last letter lost; `old`: «ب» or words joined as old books print them; `unknown`: nothing found), guesses for what it may be, and the words around it, so only those need a strong model. `--json` for the list as data, `--kinds <list>` to keep some kinds; in code, `await ocr(text)`. Correcting OCR text with `--fix` makes it worse: the rules trust the words.
 
-Options: `--fix`, `--stdout`, `--level certain|auto`, `--digits`, `--json`, `--plural <mode>`, `--colloquial`, `--register <r>`, `--no-editing`, `--editing-off <rules>`, `--ocr`, `--kinds <list>`, `--color`/`--no-color`, `--version`, `--help`. The exit status is 1 when an error (red) is found (after `--fix`: when one is left), 2 on a usage or file error, else 0. The output puts the position and severity first and each Persian part between left-to-right marks, so terminals with and without bidi support keep it in order.
+For a pipeline that OCRs books and publishes them, `npx vajban --ocr --fix book.txt` (in code, `await ocrFix(text)`) fixes the sure kinds, `joined` and `broken`, carefully: a word's guess goes in only if it is its only one, moves only spaces and ZWNJs, and sets no two joining letters apart (OCR loses a space where the letters do not join; two joining letters are likelier the printing's spelling or a wrong guess). It lists the rest. On a whole book (25,000 words, against another printing) these fixes were 82% exactly right, 12% half right, 3% wrong and 2% on a sound word, and fixed 52% of the book's OCR errors; `--loose` (`loose: true`) puts in every first guess: 57% fixed, 81% right, 4% wrong. Keep the raw text, publish the result, send what is left to a model or an editor if you can. It does not touch the spelling (a space before «،», «میخواستم», «آنرا»): for that run the ordinary `--fix` after this step, never before. `--kinds` chooses the kinds (`letters` is less sure; `old` is the old books' spelling, not an error; both only with `--loose`). It all runs locally: no server, vajban.com included.
+
+Options: `--fix`, `--stdout`, `--level certain|auto`, `--digits`, `--json`, `--plural <mode>`, `--colloquial`, `--register <r>`, `--no-editing`, `--editing-off <rules>`, `--ocr`, `--ocr --fix`, `--kinds <list>`, `--loose`, `--color`/`--no-color`, `--version`, `--help`. The exit status is 1 when an error (red) is found (after `--fix`: when one is left), 2 on a usage or file error, else 0. The output puts the position and severity first and each Persian part between left-to-right marks, so terminals with and without bidi support keep it in order.
 
 ### MCP server
 

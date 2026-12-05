@@ -79,7 +79,7 @@ function vajban(tmp) {
         const issues = await check(${JSON.stringify(sentence)});
         if (issues.length !== 3) throw new Error("check: " + JSON.stringify(issues));
         if ((await fix(${JSON.stringify(sentence)})).text !== ${JSON.stringify(fixed)}) throw new Error("fix");
-        if (Object.keys(all).sort().join() !== "check,editingRules,fix,ocr,ready,version") throw new Error("exports: " + Object.keys(all));
+        if (Object.keys(all).sort().join() !== "check,editingRules,fix,ocr,ocrFix,ready,version") throw new Error("exports: " + Object.keys(all));
         if ((await ocr("من شرو ع کردم"))[0]?.suggestions[0] !== "شروع") throw new Error("ocr");
         console.log("import: vajban " + version + ", " + issues.length + " issues, fixed");`);
     process.stdout.write(run("node", ["esm.mjs"], proj));
@@ -112,11 +112,13 @@ async function main(): Promise<void> {
     await check("متن", { level: "auto" });
     const suspects: OcrSuspect[] = await ocr("متن");
     const kind: OcrKind | undefined = suspects[0]?.kind;
+    const fixedOcr: OcrFixResult = await ocrFix("متن", { kinds: ["joined"] });
+    void fixedOcr;
     void first, n, v, rules, kind;
 }
 void main;
 `;
-    const names = "check, fix, ready, version, editingRules, type Issue, type CheckOptions, type FixResult, type Severity, type EditingRule, ocr, type OcrSuspect, type OcrKind";
+    const names = "check, fix, ready, version, editingRules, type Issue, type CheckOptions, type FixResult, type Severity, type EditingRule, ocr, ocrFix, type OcrSuspect, type OcrKind, type OcrFixResult";
     writeFileSync(join(proj, "consumer.cts"), consumer(`import { ${names} } from "vajban";`));
     writeFileSync(join(proj, "consumer.mts"), consumer(`import { ${names} } from "vajban";`));
     writeFileSync(join(proj, "consumer.ts"), consumer(`import { ${names} } from "vajban";`));

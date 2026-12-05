@@ -4,7 +4,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { CheckOptions, FixOptions, FixResult, Issue, EditingRule, OcrSuspect } from "../types/index";
+import type { CheckOptions, FixOptions, FixResult, Issue, EditingRule, OcrKind, OcrFixOptions, OcrFixResult, OcrSuspect } from "../types/index";
 import type * as Engine from "./page";
 import type { Settings } from "../../web/src/lint-setup";
 
@@ -113,4 +113,57 @@ export async function ocr(text: string): Promise<OcrSuspect[]> {
     textArg(text);
     const engine = await load();
     return serial(async () => engine.ocrSuspects(text));
+}
+
+const OCR_KINDS: readonly OcrKind[] = ["broken", "joined", "letters", "old", "unknown"];
+
+/** Letters that do not join the letter after them: a word may end in them with no space and look apart. */
+const NON_JOINING = new Set("اآأإٱدذرزژوؤۀةء");
+const bare = (s: string) => s.replace(/[\s\u200C]/g, "");
+/** The separator after each letter: "" (none), "z" (ZWNJ) or " " (space). */
+function separators(s: string): string[] {
+    const out: string[] = [];
+    for (const ch of s) {
+        if (/\s/.test(ch)) out[out.length - 1] = " ";
+        else if (ch === "\u200C") {
+            if (out[out.length - 1] !== " ") out[out.length - 1] = "z";
+        } else out.push("");
+    }
+    return out;
+}
+/**
+ * A suggestion a careful fix may make (1.12.0): only spaces and ZWNJs moved, and no two letters that join in the text
+ * set apart: what OCR does is lose a space where the letters do not join («ازارتباط»، «راکه»); two letters that join are
+ * more likely the printed spelling («منکه»، «بقدرکافی») or a wrong guess («بهمین» → «به مین») than OCR's.
+ */
+function carefulOk(from: string, to: string): boolean {
+    const letters = [...bare(from)];
+    if (letters.join("") !== bare(to)) return false;
+    const a = separators(from);
+    const b = separators(to);
+    return letters.every((ch, i) => i === letters.length - 1 || a[i] !== "" || b[i] === "" || NON_JOINING.has(ch));
+}
+
+/**
+ * The OCR mode's fixes (1.12.0): the first suggestion of every suspect of the given kinds (by default the sure ones,
+ * words run together and words cut by a space) put in the text; the others left for a model or a reader.
+ */
+export async function ocrFix(text: string, options?: OcrFixOptions): Promise<OcrFixResult> {
+    textArg(text);
+    const loose = options?.loose === true;
+    const asked = options?.kinds ?? ["joined", "broken"];
+    if (!Array.isArray(asked) || asked.some((k) => !OCR_KINDS.includes(k))) throw new TypeError(`vajban: kinds: an array of ${OCR_KINDS.join(", ")}`);
+    const kinds = new Set<OcrKind>(asked);
+    const applied: OcrSuspect[] = [];
+    const skipped: OcrSuspect[] = [];
+    let out = text;
+    // from the end, so the offsets before each change stay true
+    for (const s of [...(await ocr(text))].reverse()) {
+        // careful (the default): one guess only, only the spacing, no joined letters set apart
+        if (kinds.has(s.kind) && s.suggestions.length && (loose || (s.suggestions.length === 1 && carefulOk(s.text, s.suggestions[0])))) {
+            out = out.slice(0, s.start) + s.suggestions[0] + out.slice(s.end);
+            applied.unshift(s);
+        } else skipped.unshift(s);
+    }
+    return { text: out, applied, skipped };
 }

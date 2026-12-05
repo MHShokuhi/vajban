@@ -153,8 +153,27 @@ test("--ocr: the suspect words with what they may be and the words around them; 
     assert.equal(clean.out, "no suspect words\n");
 });
 
+test("--ocr --fix: the sure kinds fixed (stdin: to stdout; a file: in place), what is left listed", () => {
+    const ocrText = "من شرو ع کردم ازارتباط وجسود.\n";
+    const piped = vajban(["--ocr", "--fix"], { input: ocrText });
+    assert.equal(piped.out, "من شروع کردم از ارتباط وجسود.\n");
+    assert.equal(piped.code, 1);
+    const file = join(dir, "ocr.txt");
+    writeFileSync(file, ocrText);
+    const r = vajban(["--ocr", "--fix", "--no-color", file]);
+    assert.equal(r.code, 1);
+    assert.equal(readFileSync(file, "utf8"), "من شروع کردم از ارتباط وجسود.\n");
+    assert.match(r.out, /\(2 fixed\)/);
+    assert.match(r.out, /letters {2}\u200eوجسود\u200e → \u200eوجود\u200e/);
+    assert.match(r.out, /2 fixed; 1 suspect word: 1 letters\n$/);
+    assert.equal(vajban(["--ocr", "--fix", "--kinds", "letters"], { input: ocrText }).out, ocrText);
+    assert.equal(vajban(["--ocr", "--fix", "--loose", "--kinds", "letters"], { input: ocrText }).out, "من شرو ع کردم ازارتباط وجود.\n");
+    assert.equal(vajban(["--ocr", "--fix"], { input: "منکه دیدم.\n" }).out, "منکه دیدم.\n");
+    assert.equal(vajban(["--ocr", "--fix", "--loose"], { input: "منکه دیدم.\n" }).out, "من که دیدم.\n");
+});
+
 test("usage and file errors: exit status 2", () => {
-    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--fix"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
+    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--level", "auto"], ["--loose"], ["--ocr", "--loose"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
         const r = vajban(args, { input: GOOD });
         assert.equal(r.code, 2, args.join(" "));
         assert.match(r.err, /^vajban: .*\nTry "vajban --help"\.\n$/, args.join(" "));

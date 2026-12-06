@@ -206,6 +206,8 @@ test("ocr(): the words of an OCR text the checker cannot read, each with what it
     ]);
     // a clean text: nothing; spoken words, names and words with affixes are known
     assert.deepEqual(await vajban.ocr("این متن درست است و من کتاب‌هایم را برداشتم. گفتم نمیدونم."), []);
+    // a verb with its prefix («درمی‌داد», not «در می‌داد»); «ها» and a possessive after a ZWNJ
+    assert.deepEqual(await vajban.ocr("تن درمی‌داد و درنمی‌آمد و تن درمیداد. شقیقه‌هایش و سنبه‌هایش."), []);
     await assert.rejects(vajban.ocr(1), TypeError);
 });
 
@@ -222,12 +224,24 @@ test("ocrFix(): the sure kinds' first suggestion put in, the rest returned; a se
     assert.equal((await vajban.ocrFix(text, { kinds: ["letters", "old"], loose: true })).text, "من شرو ع کردم ازارتباط و آنچه راکه دیدم وجود. استاد حمامی‌که آب ریخت به دیوار.");
     // careful (the default): two letters that join not set apart; loose: every first guess
     const joining = "من منکه دیدم بهمین خاطر آمدم.";
-    const kept = await vajban.ocrFix(joining);
+    const kept = await vajban.ocrFix(joining, { spelling: false });
     assert.equal(kept.text, joining);
     assert.deepEqual(kept.skipped.map((s) => s.text), ["منکه", "بهمین"]);
-    assert.equal((await vajban.ocrFix(joining, { loose: true })).text, "من من که دیدم به مین خاطر آمدم.");
+    assert.equal((await vajban.ocrFix(joining, { loose: true, spelling: false })).text, "من من که دیدم به مین خاطر آمدم.");
+    // the spelling after reads «بهمین» right
+    assert.equal((await vajban.ocrFix(joining)).text, "من منکه دیدم به همین خاطر آمدم.");
     const clean = "این متن درست است و من کتاب‌هایم را برداشتم.";
-    assert.deepEqual(await vajban.ocrFix(clean), { text: clean, applied: [], skipped: [] });
+    assert.deepEqual(await vajban.ocrFix(clean), { text: clean, applied: [], skipped: [], spelling: [] });
+    // then the fixes the site makes by itself, unless spelling: false
+    const spaced = "من شرو ع کردم ازارتباط ، میخواستم بگویم.";
+    const s = await vajban.ocrFix(spaced);
+    assert.equal(s.text, "من شروع کردم از ارتباط، می‌خواستم بگویم.");
+    assert.deepEqual(s.spelling.map((i) => i.rule).sort(), ["mi-prefix", "punctuation"]);
+    assert.ok(s.spelling.every((i) => i.auto));
+    const asPrinted = await vajban.ocrFix(spaced, { spelling: false });
+    assert.equal(asPrinted.text, "من شروع کردم از ارتباط ، میخواستم بگویم.");
+    assert.deepEqual(asPrinted.spelling, []);
+    await assert.rejects(vajban.ocrFix(spaced, { spelling: "no" }), TypeError);
     await assert.rejects(vajban.ocrFix(text, { kinds: ["nope"] }), TypeError);
     await assert.rejects(vajban.ocrFix(1), TypeError);
 });

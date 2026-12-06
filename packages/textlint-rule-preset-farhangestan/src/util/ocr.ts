@@ -1,5 +1,5 @@
 /**
- * The OCR mode (1.11.0; ocrFix 1.12.0): the words of a scanned text the checker cannot read, for a strong model to correct.
+ * The OCR mode (1.11.0; ocrFix 1.12.0, its spelling step 1.13.0): the words of a scanned text the checker cannot read, for a strong model to correct.
  *
  * Correcting a whole OCR text with the ordinary rules makes it worse (the rules trust the words; OCR's words are wrong in
  * ways no writer's are). This mode only lists: every word no part of the checker accounts for, and the words it knows that
@@ -57,7 +57,7 @@ const PREFIXES = new Set(["می", "نمی", "بی", "هم", "نا", "کم", "پ�
 /** Second parts of compounds written with a ZWNJ («زهرآلود»، «نکبت‌بار»، «دانش‌آموز»). */
 const SECONDS = new Set(["آلود", "بار", "ناک", "مند", "وار", "گاه", "گر", "گری", "ستان", "دان", "کده", "آمیز", "انگیز", "شناس", "شناسی", "نامه", "خانه", "کار", "دار", "ساز", "سازی", "پذیر", "گیر", "کش", "نما", "آموز", "پرور", "پرست", "رو", "خور", "فروش", "نشین", "زاده", "وش", "سان", "گون", "فام", "زار", "یاب", "بخش", "انداز", "شده", "نگار", "نگاری", "محور", "رود", "نشان", "پیما", "سنج", "باز", "بازی", "پوش", "خواه", "دوست", "نویس", "شکن", "کن", "زن", "ده", "رس", "ران", "گو", "یار"]);
 /** Endings after a ZWNJ («کتاب‌ها»، «خانه‌ام»، «سخت‌تر»). */
-const SUFFIX = /^(?:های|ها|هائی|ی|یی|ئی|ای|ام|ات|اش|مان|تان|شان|ایم|اید|اند|ید|یم|ند|ترین|تر|است|ست|گی)+$/;
+const SUFFIX = /^(?:هایش|هایم|هایت|های|ها|هائی|ی|یی|ئی|ای|ام|ات|اش|مان|تان|شان|ایم|اید|اند|ید|یم|ند|ترین|تر|است|ست|گی)+$/;
 
 type Reading = { s: string; b: number; n: number; last: number; old: boolean; fn: boolean };
 
@@ -111,6 +111,8 @@ export function createOcr() {
             if (k > 2 && x.endsWith("می") && verbForm(y)) continue;
             // «رانمیدانستم» is «را نمی‌دانستم», not «ران می‌دانستم»
             if (x.endsWith("ن") && GLUE_START.has(x.slice(0, -1)) && y.startsWith("می") && verbForm(y.slice(2))) continue;
+            // «تن درمیداد» is «درمی‌داد», a verb with its prefix, as likely as «در می‌داد»
+            if (VERB_PREFIXES.has(x) && /^ن?می/.test(y) && verbForm(y.replace(/^ن?می/, ""))) continue;
             let px: { s: string; b: number; old?: boolean } | null;
             // «بدیوار»: «به» joined, as old books print it; «بکنم» is a verb, not «به کنم»
             if (x === "ب") px = isWord(w) ? null : { s: "به", b: 15, old: true };
@@ -216,8 +218,10 @@ export function createOcr() {
         let lettered: { at: number; all: string[] } | null = null;
         let old = true;
         const parts = w.split(ZWNJ);
+        // «درمی‌داد»، «برنمی‌داشت»: a verb's prefix, «می» and the verb, a ZWNJ by rule
+        const prefixed = (x: string, y: string | undefined) => { const m = /^(.*?)ن?می$/.exec(x); return !!m && y !== undefined && VERB_PREFIXES.has(m[1]) && verbForm(y); };
         const read = parts.map((x, at) => {
-            if (x.length < 2) return x;
+            if (x.length < 2 || prefixed(x, parts[at + 1])) return x;
             if (fine(x)) {
                 const h = hiddenJoin(x);
                 // «آب‌وهوا»، «سی‌وهشتم»: «و» after a ZWNJ is a compound's
@@ -245,6 +249,8 @@ export function createOcr() {
             const y = parts[at + 1];
             // not «قدیمی‌ترین»، «شیمی‌دان»: a word of its own, and a verb after it
             if (y === undefined || x.length < 4 || !x.endsWith("می") || bucket(x) >= 5 || SUFFIX.test(y) || !verbForm(y)) return;
+            // «درنمی‌آمد»، «برنمی‌داشت»: a verb's prefix and «نمی»
+            if (x.endsWith("نمی") && VERB_PREFIXES.has(x.slice(0, -3))) return;
             const head = x.slice(0, -2);
             if (fine(head) && !VERB_PREFIXES.has(head)) {
                 read[at] = `${head} می`;
@@ -256,7 +262,7 @@ export function createOcr() {
         // (between the words as read: «وخواهم‌داشت» is «و خواهم» and «داشت»)
         const edge = (x: string | null, y: string, last: boolean) => { const ws = (x ?? y).split(" "); return last ? ws[ws.length - 1] : ws[0]; };
         const seps = parts.slice(1).map((b, at) =>
-            read[at] !== parts[at] && read[at]?.endsWith(" می") ? ZWNJ : zwnjForSpace(edge(read[at], parts[at], true), edge(read[at + 1], b, false)) ? " " : ZWNJ
+            (read[at] !== parts[at] && read[at]?.endsWith(" می")) || (read[at] === parts[at] && prefixed(parts[at], b)) ? ZWNJ : zwnjForSpace(edge(read[at], parts[at], true), edge(read[at + 1], b, false)) ? " " : ZWNJ
         );
         const spaced = seps.includes(" ");
         const join = (xs: Array<string | null>) => xs.map((x, at) => (at ? seps[at - 1] : "") + x).join("");
@@ -319,6 +325,12 @@ export function createOcr() {
         }
         tokens.forEach((t, i) => {
             if (used.has(i) || t.w.length < 2) return;
+            // «درمی‌داد»، «برنمی‌داشت»: a verb with its prefix, as the rules write it
+            const ps = t.w.split(ZWNJ);
+            if (ps.length === 2 && /^(?:بر|در|باز|فرو|ور|وا)ن?می$/.test(ps[0]) && verbForm(ps[1])) return;
+            // «تن درمیداد»: the same with no ZWNJ (the ordinary fix puts it in); as likely as «در می‌داد»
+            const pm = /^(?:بر|در|باز|فرو|ور|وا)ن?می(.{2,})$/.exec(t.w);
+            if (pm && verbForm(pm[1])) return;
             const r = solo(t.w);
             // a word the checker knows: only when it is words run together
             if (fine(t.w) && r.kind !== "joined" && r.kind !== "old") return;

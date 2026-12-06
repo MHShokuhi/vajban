@@ -227,6 +227,12 @@ export interface OcrFixOptions {
      */
     loose?: boolean;
     /**
+     * After the OCR fixes, make the fixes the site makes by itself, as `fix(text, { level: "auto" })` (1.13.0): spaces
+     * around punctuation, «می»، «ها»، ZWNJs, Arabic «ي/ك», errors wrong in every context («بخصوص» → «به‌خصوص»).
+     * Default `true`; `false` keeps the printing's spelling and fixes only OCR's errors.
+     */
+    spelling?: boolean;
+    /**
      * The kinds to fix. Default `["joined", "broken"]`: on a whole book the careful fixes were 82% exactly right, 12%
      * half right, 3% wrong, 2% on a sound word (loose: 81%, 13%, 4%, 2%). `letters` is less sure, `old` is the old
      * books' spelling, not OCR's; both change something only with `loose`.
@@ -242,6 +248,11 @@ export interface OcrFixResult {
     applied: OcrSuspect[];
     /** The other suspects, to judge by a model or a reader (offsets into the text given). */
     skipped: OcrSuspect[];
+    /**
+     * The spelling fixes made after the OCR fixes (see {@link OcrFixOptions.spelling}), as {@link FixResult.applied}:
+     * offsets into the text as it was just before each. Empty with `spelling: false`.
+     */
+    spelling: Issue[];
 }
 
 /**

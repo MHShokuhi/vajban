@@ -112,8 +112,9 @@ async function main(): Promise<void> {
     await check("متن", { level: "auto" });
     const suspects: OcrSuspect[] = await ocr("متن");
     const kind: OcrKind | undefined = suspects[0]?.kind;
-    const fixedOcr: OcrFixResult = await ocrFix("متن", { kinds: ["joined"] });
-    void fixedOcr;
+    const fixedOcr: OcrFixResult = await ocrFix("متن", { kinds: ["joined"], loose: false, spelling: false });
+    const spelt: Issue[] = fixedOcr.spelling;
+    void fixedOcr, spelt;
     void first, n, v, rules, kind;
 }
 void main;

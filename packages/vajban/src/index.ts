@@ -145,11 +145,15 @@ function carefulOk(from: string, to: string): boolean {
 }
 
 /**
- * The OCR mode's fixes (1.12.0): the first suggestion of every suspect of the given kinds (by default the sure ones,
- * words run together and words cut by a space) put in the text; the others left for a model or a reader.
+ * The OCR mode's fixes (1.12.0): the suggestions of the suspects of the given kinds (by default the sure ones, words
+ * run together and words cut by a space, carefully) put in the text; the others left for a model or a reader. Then
+ * (1.13.0) the fixes the site makes by itself (`fix(text, { level: "auto" })`: spaces around punctuation, «می»,
+ * «ها», ZWNJs, Arabic «ي/ك», errors wrong in every context), unless `spelling: false`.
  */
 export async function ocrFix(text: string, options?: OcrFixOptions): Promise<OcrFixResult> {
     textArg(text);
+    bool("loose", options?.loose);
+    bool("spelling", options?.spelling);
     const loose = options?.loose === true;
     const asked = options?.kinds ?? ["joined", "broken"];
     if (!Array.isArray(asked) || asked.some((k) => !OCR_KINDS.includes(k))) throw new TypeError(`vajban: kinds: an array of ${OCR_KINDS.join(", ")}`);
@@ -165,5 +169,7 @@ export async function ocrFix(text: string, options?: OcrFixOptions): Promise<Ocr
             applied.unshift(s);
         } else skipped.unshift(s);
     }
-    return { text: out, applied, skipped };
+    if (options?.spelling === false) return { text: out, applied, skipped, spelling: [] };
+    const f = await fix(out, { level: "auto" });
+    return { text: f.text, applied, skipped, spelling: f.applied };
 }

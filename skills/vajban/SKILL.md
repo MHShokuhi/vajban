@@ -34,8 +34,9 @@ Never run the ordinary `--fix` on raw OCR text: the rules trust the words, and O
   (MCP: `find_ocr_errors`). Judge each guess in context; `old` is the old books' spelling, not an error.
 - On a whole book these fixes were 82% exactly right, 12% half right, 3% wrong. Keep the raw text; correct what
   is left (`skipped`) yourself when you can. `--loose` puts in every first guess (more fixed, less sure).
-- It does not touch the spelling (a space before «،», «میخواستم», «آنرا»): for that, run the ordinary
-  `npx -y vajban --fix book.txt` after it.
+- Then it makes the site's own automatic fixes (spaces around punctuation, «می», «ها», stray ZWNJs);
+  `--keep-spelling` (`spelling: false`) keeps the printing's spelling. For the rest of the rules («آنرا» → «آن را»),
+  run the ordinary `npx -y vajban --fix book.txt` after it.
 
 ## 2. Without a shell: the main rules (follow them yourself)
 

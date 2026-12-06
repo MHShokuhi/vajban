@@ -170,10 +170,16 @@ test("--ocr --fix: the sure kinds fixed (stdin: to stdout; a file: in place), wh
     assert.equal(vajban(["--ocr", "--fix", "--loose", "--kinds", "letters"], { input: ocrText }).out, "من شرو ع کردم ازارتباط وجود.\n");
     assert.equal(vajban(["--ocr", "--fix"], { input: "منکه دیدم.\n" }).out, "منکه دیدم.\n");
     assert.equal(vajban(["--ocr", "--fix", "--loose"], { input: "منکه دیدم.\n" }).out, "من که دیدم.\n");
+    // the spelling after: the site's own fixes; --keep-spelling leaves it
+    assert.equal(vajban(["--ocr", "--fix"], { input: "ازارتباط ، میخواستم بگویم.\n" }).out, "از ارتباط، می‌خواستم بگویم.\n");
+    assert.equal(vajban(["--ocr", "--fix", "--keep-spelling"], { input: "ازارتباط ، میخواستم بگویم.\n" }).out, "از ارتباط ، میخواستم بگویم.\n");
+    const spelt = join(dir, "spelt.txt");
+    writeFileSync(spelt, "ازارتباط ، میخواستم بگویم.\n");
+    assert.match(vajban(["--ocr", "--fix", "--no-color", spelt]).out, /^1 fixed, 2 spelling; no suspect words\n$/m);
 });
 
 test("usage and file errors: exit status 2", () => {
-    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--level", "auto"], ["--loose"], ["--ocr", "--loose"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
+    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--level", "auto"], ["--loose"], ["--ocr", "--loose"], ["--keep-spelling"], ["--ocr", "--keep-spelling"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
         const r = vajban(args, { input: GOOD });
         assert.equal(r.code, 2, args.join(" "));
         assert.match(r.err, /^vajban: .*\nTry "vajban --help"\.\n$/, args.join(" "));

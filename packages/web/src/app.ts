@@ -192,7 +192,22 @@ function mergeSame(msgs: Msg[], text: string): { primary: Msg[]; extra: Msg[][] 
     const rank = (m: Msg) => (m.ruleId === "dictionary" ? 1 : /احتمال/.test(m.message) ? 2 : 0);
     const primary: Msg[] = [];
     const extra: Msg[][] = [];
-    for (const [k, group] of groups) {
+    // A guess never joins a certain correction (1.14.1): «مجبـــور» had the kashida's certain removal and a guess for the
+    // fragment «مجب» («موجب»), made one red card «موجبور». A guess whose edit a certain report also makes stays with it.
+    const parts: Msg[][] = [];
+    for (const group of groups.values()) {
+        const sure = group.filter(isCertainMsg);
+        if (sure.length === 0) {
+            parts.push(group);
+            continue;
+        }
+        const editKey = (m: Msg) => `${m.fix!.range[0]}:${m.fix!.range[1]}:${m.fix!.text}`;
+        const sureEdits = new Set(sure.map(editKey));
+        const apart = group.filter((m) => m.fix && !isCertainMsg(m) && !sureEdits.has(editKey(m)));
+        parts.push(group.filter((m) => !apart.includes(m)));
+        if (apart.length) parts.push(apart);
+    }
+    for (const group of parts) {
         const fixes = group.filter((m) => m.fix);
         // the same edit proposed by several rules counts once
         const edits = [...new Map(fixes.map((m) => [`${m.fix!.range[0]}:${m.fix!.range[1]}:${m.fix!.text}`, m.fix!])).values()]

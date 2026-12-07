@@ -20,9 +20,16 @@ export const WORD_CHAR = `[${LETTER_RANGE}${MARK_RANGE}${ZWNJ}]`;
 /** A whole Persian word (one or more word characters). */
 export const WORD = `${WORD_CHAR}+`;
 
-/** Lookbehind / lookahead that act as word boundaries for Persian. */
-export const START = `(?<!${WORD_CHAR})`;
-export const END = `(?!${WORD_CHAR})`;
+/**
+ * Lookbehind / lookahead that act as word boundaries for Persian. A kashida, ZWJ, LRM or RLM between letters
+ * («مجبـــور», «موبه\u200Fمو») or a presentation form («ﻣﺷروﻋﯾﺗﯽ») is inside a word, not its edge (1.14.1): no rule
+ * reads «مجب» or «موبه» as a word; normalize-characters fixes the character and the next pass sees the whole word.
+ */
+const GLUE = "\\u0640\\u200D-\\u200F";
+const SHOWN = "\\uFB50-\\uFDFF\\uFE70-\\uFEFC";
+const NEAR = `[${LETTER_RANGE}${MARK_RANGE}${ZWNJ}${SHOWN}]`;
+export const START = `(?<!${NEAR}[${GLUE}]*)`;
+export const END = `(?![${GLUE}]*${NEAR})`;
 
 /**
  * Letters that never join to the following letter (حروف منفصل).

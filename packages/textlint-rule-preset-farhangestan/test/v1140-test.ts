@@ -157,3 +157,9 @@ tester.run("punctuation: a number and its unit, a recommendation (1.14.0)", punc
     valid: [],
     invalid: [{ text: "۵ ساعت ماند.", output: "۵ ساعت ماند.", errors: [{}] }]
 });
+
+// 1.14.1: a kashida, an RLM or ZWJ between letters, a presentation form: inside the word, not its edge
+tester.run("word edges: no rule reads «مجب» of «مجبـــور» as a word (1.14.1)", spelling, {
+    valid: ["او مجبـــور شد.", "موبه\u200Fمو گفت.", "موبه\u200Dمو گفت.", "ﻣﺷروﻋﯾﺗﯽ نظام"],
+    invalid: [{ text: "او قلط نوشت.", errors: [{}] }],
+});

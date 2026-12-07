@@ -8,8 +8,10 @@
  * - فاصلۀ نشکن (U+00A0): فقط پیشنهاد، چون جاهایی (عدد و واحد، نام) درست است
  * - فاصلۀ بی‌عرض (ZWSP، U+200B) میان دو حرف ← نیم‌فاصله؛ جای دیگر ← حذف
  * - BOM (U+FEFF) و word joiner (U+2060) در میان متن ← حذف
- * - اتصال مجازی (ZWJ، U+200D) میان دو حرف فارسی: فقط پیشنهاد، چون برای نشان دادن
- *   شکل پیوستۀ یک حرف («ه‍») به کار می‌رود
+ * - اتصال مجازی (ZWJ، U+200D) میان دو حرف فارسی: میان دو حرف کاری نمی‌کند (حرف‌ها بی آن هم
+ *   به هم می‌چسبند یا نمی‌چسبند). اگر کلمه بی آن شناخته است و نیم‌فاصله آنجا دو تکۀ درست نمی‌سازد
+ *   («گ‍وهر»، «ن‍وروز») ← حذف؛ وگرنه فقط پیشنهادِ نیم‌فاصله («می‍خواهم»). کنار حرف تنها («ه‍»)
+ *   شکل پیوستۀ حرف را نشان می‌دهد و کاری به آن نداریم
  * - فاصله در آغاز و پایان پاراگراف ← حذف (فقط در متن ساده: در Markdown دو فاصلۀ
  *   پایانی شکستن سطر است)
  */
@@ -17,6 +19,7 @@ import type { TextlintRuleModule } from "@textlint/types";
 import { LETTER, ZWNJ } from "../util/persian";
 import { SUGGESTION, KIND_SUGGESTION } from "../util/pattern-rule";
 import { nbspBelongs } from "../util/nbsp";
+import { inLexicon } from "../util/speller";
 
 const SOURCE = "قراردادهای رایج حروف‌نگاری فارسی (در دستور خط نیامده)";
 const FA = /[؀-ۿ]/;
@@ -63,7 +66,17 @@ const reporter: TextlintRuleModule = (context, rawOptions) => {
             }
             for (const m of text.matchAll(/‍+/g)) {
                 const s = m.index!;
-                if (!(isLetter(s - 1) && isLetter(s + m[0].length))) continue;
+                const e = s + m[0].length;
+                if (!(isLetter(s - 1) && isLetter(e))) continue;
+                // 1.14.1: the piece before and after it in the word, as a ZWNJ would cut it
+                const left = text.slice(0, s).match(new RegExp(`(?:${LETTER}|‍)+$`))![0].replace(/‍/g, "");
+                const right = text.slice(e).match(new RegExp(`^(?:${LETTER}|‍)+`))![0].replace(/‍/g, "");
+                const piece = (w: string, affix: RegExp) => affix.test(w) || w.length >= 3 && inLexicon(w);
+                const cut = piece(left, /^(ن?می|بی|هم)$/) && piece(right, /^(ها|های|هایی|تر|ترین|ای|ام|اش|ات|اند|ایم|اید|ی|یی)$/);
+                if (!cut && inLexicon(left + right)) {
+                    add(s, e, `اینجا «اتصال مجازی» (ZWJ) آمده که میان دو حرف کاری نمی‌کند و جست‌وجو را خراب می‌کند؛ باید حذف شود (${SOURCE})`, "");
+                    continue;
+                }
                 suggest(s, s + m[0].length, `اینجا «اتصال مجازی» (ZWJ) آمده که دو حرف را به هم می‌چسباند؛ اگر منظور نیم‌فاصله است، نیم‌فاصله بگذارید (${SOURCE})`, ZWNJ);
             }
 

@@ -258,3 +258,19 @@ test("ocrFix(): the sure kinds' first suggestion put in, the rest returned; a se
     await assert.rejects(vajban.ocrFix(text, { kinds: ["nope"] }), TypeError);
     await assert.rejects(vajban.ocrFix(1), TypeError);
 });
+
+test("1.14.1: a guess never rides on a certain fix's card, and no rule reads a word's piece as a word", async () => {
+    const red = async (t) => (await vajban.check(t)).filter((i) => i.severity === "error").flatMap((i) => i.replacements);
+    // the kashida, the RLM, the presentation forms: one red card, the character's fix, no guess for «مجب» or «موبه»
+    assert.deepEqual(brief(await vajban.check("او مجبـــور شد.")), [["مجبـــور", "error", ["مجبور"], "normalize-characters"]]);
+    assert.deepEqual(brief(await vajban.check("موبه‏مو گفت.")), [["موبه‏مو", "error", ["موبه‌مو"], "normalize-characters"]]);
+    assert.deepEqual(brief(await vajban.check("ﻣﺷروﻋﯾﺗﯽ نظام")), [["ﻣﺷروﻋﯾﺗﯽ", "error", ["مشروعیتی"], "normalize-characters"]]);
+    // the guess («دارند») stays its own blue card; the red card makes only the certain edit
+    assert.deepEqual(await red("دارن؟؟؟؟"), ["دارن؟"]);
+    assert.equal((await vajban.fix("دارن؟؟؟؟")).text, "دارن؟");
+    assert.deepEqual(await red("يكة نان"), ["یکة"]);
+    // a ZWJ between two letters does nothing: gone when the word without it is a word and a ZWNJ there cuts no two words
+    assert.deepEqual(brief(await vajban.check("گ\u200Dوهر، ن\u200Dوروز")).map((b) => b.slice(1, 3)), [["error", ["گوهر،"]], ["error", ["نوروز"]]]);
+    assert.equal((await vajban.fix("گ\u200Dوهر، ن\u200Dوروز")).text, "گوهر، نوروز");
+    assert.deepEqual(brief(await vajban.check("او می\u200Dخواهد برود.")), [["می\u200Dخواهد", "warning", ["می\u200Cخواهد"], "invisible"]]);
+});

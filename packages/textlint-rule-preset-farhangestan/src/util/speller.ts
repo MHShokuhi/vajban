@@ -354,6 +354,10 @@ function extraNextToKey(w: string, cand: string, L: Map<string, number>): boolea
 const EXTRA_BONUS = 3;
 /** Letters of one shape, other dots: a first letter may be one of these for another (1.6.5). */
 const LOOK_ALIKE = ["سش", "بپتثنی", "جچحخ", "دذ", "رزژ", "صض", "طظ", "عغ", "فق", "کگ"];
+/** A homophone letter swapped (1.14.0, sureHomophone): a word from ≈ 1,000 occurrences. */
+const HOMOPHONE_BUCKET = 10;
+/** The homophone groups of a sure swap: not «ا/آ/ع» or «ئ/ی», whose words are spelt either way more often. */
+const SURE_SOUND_ALIKE = ["تط", "سصث", "زذضظ", "هح", "قغ"];
 /** A first letter changed for a neighbouring key or a look-alike: a word from ≈ 4,000 occurrences (1.6.5). */
 const FIRST_LETTER_BUCKET = 12;
 /**
@@ -556,6 +560,49 @@ export function spellingSuggestions(raw: string): string[] | null {
  * The checker's answer for a word: suggestions that pass the quality bar; a note
  * (`note`: unknown, nothing convincing to offer); or null (accepted, or no reason to doubt it).
  */
+/**
+ * A homophone letter swapped, sure (1.14.0; the pmeter/persian-language-datasets set: «غانون»، «ثحبت»، «متالعه»): a word
+ * of four letters or more that the lexicon has not, not even as an inflected or a spoken form, one swap in the groups
+ * ت/ط، س/ص/ث، ز/ذ/ض/ظ، ه/ح، ق/غ away from exactly one word of ≈ 1,000 occurrences, and no other frequent word a likely
+ * typo away («مطال» is «متال» or «مطالب»، «برطر» «برتر» or «برطرف»). Not a tanvin without its mark («ظهرا» is
+ * «ظهراً») nor a function word run into a word («باخط» is «با خط»), nor a first name («یوحان»، «یوهان»). On 22 MB of
+ * blogs, held-out Wikipedia and a book it marked 37 words, every one a typo. null: not sure.
+ */
+export function sureHomophone(raw: string): string | null {
+    const L = lex();
+    if (!L || L.size === 0 || raw.length > MAX_WORD) return null;
+    // (the swap is made on the word as written, its ZWNJs kept: «لحضه‌ای» ← «لحظه‌ای»)
+    const wz = normalize(raw);
+    const w = skeleton(wz);
+    if (w.length < 4 || L.has(w) || isKnown(w) || accepted(raw)) return null;
+    if (/ا$/.test(w) && isKnown(w.slice(0, -1))) return null;
+    const fw = w.match(/^(?:با|از|به|در|که|بر|تا|هر|و)/)?.[0];
+    if (fw && (L.get(w.slice(fw.length)) ?? -1) >= HOMOPHONE_BUCKET) return null;
+    const found = new Set<string>();
+    for (let i = 0; i < wz.length; i++) {
+        for (const g of SURE_SOUND_ALIKE) {
+            if (!g.includes(wz[i])) continue;
+            for (const c of g) {
+                if (c === wz[i]) continue;
+                const y = wz.slice(0, i) + c + wz.slice(i + 1);
+                if ((L.get(skeleton(y)) ?? -1) >= HOMOPHONE_BUCKET) found.add(y);
+            }
+        }
+    }
+    if (found.size !== 1) return null;
+    const [only] = found;
+    // a first name has its foreign spellings («یوحان» for «یوهان»): a guess, never red
+    if (nameFirst(skeleton(only))) return null;
+    // (another typo as likely: a letter left out, a neighbouring key, two letters swapped; not a letter too many or
+    // another letter changed, which were seldom right (editKind): «ثحبت» is no «ثبت»، «غانون» no «کانون»)
+    for (const c of edits1(w)) {
+        if (c === skeleton(only) || (L.get(c) ?? -1) < SUGGEST_BUCKET) continue;
+        const kind = editKind(w, c);
+        if (kind === "missing" || kind === "near" || kind === "swap") return null;
+    }
+    return only;
+}
+
 export function spellingCheck(raw: string, spokenSentence = false): SpellResult {
     const L = lex();
     if (!L || L.size === 0 || raw.length > MAX_WORD) return null;
@@ -708,6 +755,8 @@ function checkWord(word: string, L: Map<string, number>, spokenSentence = false,
         // the first letter a look-alike of the word's, the same shape with other dots («شریع» → «سریع»; 1.6.5): only a word of
         // ≈ 4,000 occurrences and more, and only when no candidate keeps the first letter
         else if (kind === "near" && b >= FIRST_LETTER_BUCKET && w.length >= 4 && w[0] !== c[0] && LOOK_ALIKE.some((g) => g.includes(w[0]) && g.includes(c[0]))) first.set(c, b);
+        // or a homophone of it, for a word of ≈ 1,000 occurrences (1.14.0: «غانون» ← «قانون»، «ذیاد» ← «زیاد»)
+        else if (kind === "homophone" && b >= HOMOPHONE_BUCKET && w.length >= 4 && w[0] !== c[0]) first.set(c, b);
     }
     if (!pass.size) for (const [c, b] of first) pass.set(c, b);
     const ranked = [...pass.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);

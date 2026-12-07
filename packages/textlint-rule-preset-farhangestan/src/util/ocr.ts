@@ -21,6 +21,7 @@
  */
 import { verbForm } from "../rules/mi-prefix";
 import { accepted, corpusBucket, spellingCheck, spokenInflection } from "./speller";
+import { isKnown } from "./words";
 
 export type OcrKind = "broken" | "joined" | "letters" | "old" | "unknown";
 export type OcrSuspect = { start: number; end: number; text: string; kind: OcrKind; suggestions: string[] };
@@ -28,6 +29,15 @@ export type OcrSuspect = { start: number; end: number; text: string; kind: OcrKi
 const ZWNJ = "\u200C";
 const bucket = (w: string) => corpusBucket(w.replace(/\u200C/g, "")) ?? -1;
 const isWord = (w: string) => w === "و" || (w.length >= 2 && accepted(w));
+/**
+ * After a joined «ب», a word of the lexicon or a common one, bare or with a pronoun or a plural (1.14.0): «بخیالم»،
+ * «بمشتریانش»، «بکوزۀ»; not «بچکانم» (a verb), «بکدانه» (OCR's «یکدانه»).
+ */
+const nounAfterBe = (y: string) => {
+    const base = y.replace(/ۀ$/, "ه");
+    const cut = base.match(/^(.+?)(?:ها|های|هایی|هایش|هایم|هایت|ان|انش|ات|ی|م|ت|ش|مان|تان|شان)$/);
+    return [base, cut?.[1] ?? ""].some((b) => b.length >= 2 && (isKnown(b) || bucket(b) >= 8));
+};
 /** «زخمهائی»، «موروئی»: the old «ئی» for «یی» */
 const modernYe = (w: string) => w.replace(/([او])ئی/g, "$1یی");
 
@@ -115,7 +125,8 @@ export function createOcr() {
             if (VERB_PREFIXES.has(x) && /^ن?می/.test(y) && verbForm(y.replace(/^ن?می/, ""))) continue;
             let px: { s: string; b: number; old?: boolean } | null;
             // «بدیوار»: «به» joined, as old books print it; «بکنم» is a verb, not «به کنم»
-            if (x === "ب") px = isWord(w) ? null : { s: "به", b: 15, old: true };
+            // (1.14.0) nor «بچکانم» «به چکانم»
+            if (x === "ب") px = isWord(w) || verbForm(y) || !nounAfterBe(y) ? null : { s: "به", b: 15, old: true };
             else px = piece(x);
             if (!px) continue;
             // after «و» or «یا» a short word too («ولب»، «وگس»، «یاکج»); and OCR loses the space after «و» more than

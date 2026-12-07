@@ -14,7 +14,7 @@
 import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText } from "../util/pattern-rule";
 import { START, END, LETTER, ZWNJ } from "../util/persian";
-import { spellingCheck, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
+import { spellingCheck, sureHomophone, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
 import { spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
@@ -71,7 +71,9 @@ const THREE_LETTER = new Map<string, string>(
         "عزض:عرض حتئ:حتی قعط:قطع طزح:طرح طزف:طرف چنذ:چند چبز:چیز هسچ:هیچ شخض:شخص سظح:سطح خظر:خطر رتگ:رنگ رمگ:رنگ " +
         "عسق:عشق مفز:مغز لغب:لقب مجب:موجب مفق:موفق رئس:رئیس محط:محیط هسر:همسر آهگ:آهنگ زبن:زبان مبع:منبع حاب:حساب " +
         "مذب:مذهب خصو:خصوص سحن:سخن هائ:های حزف:حذف حذق:حذف طبغ:طبق تحط:تحت فصب:فصل عفب:عقب قظر:قطر فمر:فکر شذن:شدن " +
-        "ماا:ما یکک:یک").split(" ").map((x) => x.split(":") as [string, string])
+        "ماا:ما یکک:یک " +
+        // 1.14.0: homophones swapped (the pmeter/persian-language-datasets set), none a word, a name or a spoken form
+        "قلط:غلط ثبح:صبح ضلم:ظلم ثدا:صدا قذا:غذا غظا:غذا هرف:حرف ظهن:ذهن ختر:خطر ستح:سطح ثبر:صبر").split(" ").map((x) => x.split(":") as [string, string])
 );
 /** Closed-class words of three letters or more that names are not cut into («نیز»، «اون»، «یکی»، «ولی» (Velimir)، «اما» (Emma)، «این» («اینکریس») are). */
 const STRONG_CLOSED = new Set(
@@ -273,6 +275,13 @@ export default createPatternRule(() => ({
                 // a closed list of three-letter misspellings of frequent words, found in the blogs and Wikipedia (1.6.5)
                 const closed = THREE_LETTER.get(m[0]);
                 if (closed && spellingReady() && !accepted(m[0])) return { message: `«${m[0]}» در واژه‌نامه نیست؛ شاید «${closed}»`, replacement: closed, alternatives: [], fix: false };
+                // a homophone letter swapped, sure (1.14.0, sureHomophone): red, unless the word is a name or a word of
+                // another language by what is around it
+                const homo = sureHomophone(m[0]);
+                if (homo && !nameContext(m.input, m.index, m.index + m[0].length) && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
+                    const to = written(homo) ?? homo;
+                    return { message: `«${m[0]}» غلط املایی است و یک حرف هم‌صدا جابه‌جا شده: «${to}»`, replacement: to };
+                }
                 const r = spellingCheck(m[0], inSpoken);
                 // a word with nothing convincing to offer gets no card (1.6.4: «در واژه‌نامه نیست» alone was
                 // right on 24 of 135 judged cards, 1 of 86 on Wikipedia: names, loanwords, spoken forms), unless it

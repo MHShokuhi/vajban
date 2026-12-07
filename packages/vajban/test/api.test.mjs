@@ -214,22 +214,32 @@ test("ocr(): the words of an OCR text the checker cannot read, each with what it
 test("ocrFix(): the sure kinds' first suggestion put in, the rest returned; a second run changes nothing", async () => {
     const text = "من شرو ع کردم ازارتباط و آنچه راکه دیدم وجسود. استاد حمامی‌که آب ریخت بدیوار.";
     const r = await vajban.ocrFix(text);
-    assert.equal(r.text, "من شروع کردم از ارتباط و آنچه را که دیدم وجسود. استاد حمامی که آب ریخت بدیوار.");
-    assert.deepEqual(r.applied.map((s) => [s.text, s.kind]), [["شرو ع", "broken"], ["ازارتباط", "joined"], ["راکه", "joined"], ["حمامی‌که", "joined"]]);
-    assert.deepEqual(r.skipped.map((s) => [s.text, s.kind]), [["وجسود", "letters"], ["بدیوار", "old"]]);
+    // 1.14.0: with the certain spelling, also an old book's joined «ب» («بدیوار»)
+    assert.equal(r.text, "من شروع کردم از ارتباط و آنچه را که دیدم وجسود. استاد حمامی که آب ریخت به دیوار.");
+    assert.deepEqual(r.applied.map((s) => [s.text, s.kind]), [["شرو ع", "broken"], ["ازارتباط", "joined"], ["راکه", "joined"], ["حمامی‌که", "joined"], ["بدیوار", "old"]]);
+    assert.deepEqual(r.skipped.map((s) => [s.text, s.kind]), [["وجسود", "letters"]]);
     for (const s of [...r.applied, ...r.skipped]) assert.equal(text.slice(s.start, s.end), s.text);
     assert.equal((await vajban.ocrFix(r.text)).text, r.text);
     // other kinds when asked; a clean text unchanged
-    assert.equal((await vajban.ocrFix(text, { kinds: ["letters", "old"] })).text, text);
-    assert.equal((await vajban.ocrFix(text, { kinds: ["letters", "old"], loose: true })).text, "من شرو ع کردم ازارتباط و آنچه راکه دیدم وجود. استاد حمامی‌که آب ریخت به دیوار.");
+    assert.equal((await vajban.ocrFix(text, { kinds: ["letters", "old"], spelling: "auto" })).text, text);
+    assert.equal((await vajban.ocrFix(text, { kinds: ["letters", "old"], loose: true, spelling: "auto" })).text, "من شرو ع کردم ازارتباط و آنچه راکه دیدم وجود. استاد حمامی‌که آب ریخت به دیوار.");
     // careful (the default): two letters that join not set apart; loose: every first guess
     const joining = "من منکه دیدم بهمین خاطر آمدم.";
     const kept = await vajban.ocrFix(joining, { spelling: false });
     assert.equal(kept.text, joining);
     assert.deepEqual(kept.skipped.map((s) => s.text), ["منکه", "بهمین"]);
     assert.equal((await vajban.ocrFix(joining, { loose: true, spelling: false })).text, "من من که دیدم به مین خاطر آمدم.");
-    // the spelling after reads «بهمین» right
-    assert.equal((await vajban.ocrFix(joining)).text, "من منکه دیدم به همین خاطر آمدم.");
+    // the spelling after reads «بهمین» right; the certain fixes «منکه» too, the silent ones not
+    assert.equal((await vajban.ocrFix(joining)).text, "من من که دیدم به همین خاطر آمدم.");
+    assert.equal((await vajban.ocrFix(joining, { spelling: true })).text, "من من که دیدم به همین خاطر آمدم.");
+    assert.equal((await vajban.ocrFix(joining, { spelling: "auto" })).text, "من منکه دیدم به همین خاطر آمدم.");
+    // the certain red fixes, never the language-editing ones; a word the rules write their own way is theirs
+    const book = await vajban.ocrFix("آنچه که اطاق را بزحمت دیدم بی اختیار گفتم.");
+    assert.equal(book.text, "آنچه که اتاق را به‌زحمت دیدم بی‌اختیار گفتم.");
+    assert.ok(!book.applied.length);
+    assert.deepEqual(book.spelling.map((i) => i.rule).sort(), ["bi-prefix", "lexicon", "lexicon"]);
+    // what the spelling step writes, OCR never takes apart again; a verb after «ب» is no «به»
+    for (const t of ["پس‌از آن رفتم.", "درصورتی‌که بیاید.", "مثل آب تربت بچکانم."]) assert.equal((await vajban.ocrFix(t)).text, t, t);
     const clean = "این متن درست است و من کتاب‌هایم را برداشتم.";
     assert.deepEqual(await vajban.ocrFix(clean), { text: clean, applied: [], skipped: [], spelling: [] });
     // then the fixes the site makes by itself, unless spelling: false
@@ -242,6 +252,9 @@ test("ocrFix(): the sure kinds' first suggestion put in, the rest returned; a se
     assert.equal(asPrinted.text, "من شروع کردم از ارتباط ، میخواستم بگویم.");
     assert.deepEqual(asPrinted.spelling, []);
     await assert.rejects(vajban.ocrFix(spaced, { spelling: "no" }), TypeError);
+    // 1.14.0: what OCR makes of the ezafe and the tanvin, fixed as the site fixes it by itself
+    const marks = await vajban.ocrFix('همۀٔ سنگها و هم ٔآنها را دیدم ولی اصلا" نفهمیدم و او گفت "اصلا" و رفت.', { kinds: [] });
+    assert.equal(marks.text, "همۀ سنگها و همۀ آنها را دیدم ولی اصلاً نفهمیدم و او گفت «اصلاً» و رفت.");
     await assert.rejects(vajban.ocrFix(text, { kinds: ["nope"] }), TypeError);
     await assert.rejects(vajban.ocrFix(1), TypeError);
 });

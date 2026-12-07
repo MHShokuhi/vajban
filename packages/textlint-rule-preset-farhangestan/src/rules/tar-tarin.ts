@@ -38,13 +38,17 @@ const EXCEPTION_STEMS = ["به", "که", "مه", "بیش", "کم"];
 /** Function words never take -تر/-ترین; seeing one means «تر» is meant literally («تر و ترین»). */
 const NOT_A_STEM = new Set(["و", "یا", "از", "با", "در", "را", "تا", "هم", "نه", "که", "چه", "این", "آن"]);
 
-const ADJECTIVES = new Set(hazmAdjectives.adjectives);
+/** Common adjectives Hazm's list lacks (1.14.0: «ارزان تر» was not marked). */
+const ADJECTIVES = new Set([...hazmAdjectives.adjectives, "ارزان", "قدیمی", "جوان", "باارزش"]);
 /** Words Hazm tags as adjectives anywhere («زیبا»): used only for a spaced «تر». */
 const ANY_ADJECTIVE = new Set<string>(
     Object.entries(posTags.tags as Record<string, string>).filter(([t]) => t.split(",").includes("AJ")).flatMap(([, w]) => w.split(" "))
 );
 // «فیلتر» is a noun, not «فیل» + «تر»
 const BLOCKED = new Set([...hazmAdjectives.blocked, ...EXCEPTION_STEMS, "کلان", "فیل"]);
+
+/** Nouns that look like an adjective + «تر» (1.14.0): «لوستر» is no «لوس‌تر». */
+const NOUNS_IN_TAR = new Set(["لوستر", "مستر", "پستر"]);
 
 export default createPatternRule(() => ({
     source: SOURCE,
@@ -57,7 +61,7 @@ export default createPatternRule(() => ({
                 if (!(ADJECTIVES.has(stem) || spokenAdjective(stem)) || BLOCKED.has(stem)) return null;
                 // after a non-joining letter the joined form is already right («جدیدتر»);
                 // a dictionary word is another word altogether («فیلتر»)
-                if (isNonJoining(stem[stem.length - 1]) || isDictionaryWord(stem + m[2])) return null;
+                if (isNonJoining(stem[stem.length - 1]) || isDictionaryWord(stem + m[2]) || NOUNS_IN_TAR.has(stem + m[2])) return null;
                 const fixed = stem + ZWNJ + m[2] + (m[3] ?? "");
                 return { message: `«${m[2]}» با نیم‌فاصله به صفت می‌چسبد: «${fixed}»`, replacement: fixed };
             }

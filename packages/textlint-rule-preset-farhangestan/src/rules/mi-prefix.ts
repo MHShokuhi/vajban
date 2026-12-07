@@ -34,8 +34,9 @@ const PARTICIPLE = new RegExp(`${START}(ن?می) +(?=(${LETTER}+)ه(?!${WORD_CHA
 
 const PRESENT_ENDINGS = ["یم", "ید", "ند", "م", "ی", "د"];
 const PAST_ENDINGS = ["یم", "ید", "ند", "م", "ی", ""];
-const PRESENT = new Set(hazmVerbs.present);
-const PAST = new Set(hazmVerbs.past);
+/** Stems Hazm's list lacks (1.14.0: «میغلتد» was not marked): «غلتیدن» (the book's «غلت», not «غلط»: «غلطی» is a noun). */
+const PRESENT = new Set([...hazmVerbs.present, "غلت"]);
+const PAST = new Set([...hazmVerbs.past, "غلتید"]);
 /** A past participle, also negative or with «می»: «زده»، «نزده»، «نکرده»، «می‌رفته». */
 export function isParticiple(word: string): boolean {
     if (!word.endsWith("ه")) return false;

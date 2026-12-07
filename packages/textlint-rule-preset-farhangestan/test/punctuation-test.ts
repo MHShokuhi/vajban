@@ -84,10 +84,11 @@ new TextLintTester().run("punctuation", rule, {
         // a missing space after «:»؛ an ellipsis glued to the next word
         inv("تازه یادش افتاد:خانه اصلاً دیواری نداشت", "تازه یادش افتاد: خانه اصلاً دیواری نداشت"),
         inv("آمد…دیوارها", "آمد… دیوارها"),
-        // no-break spaces: a number and its unit, a citation, a day and its month (not «سال ۱۴۰۳»)
-        inv("قد او ۱۴۰ سانت بود", "قد او ۱۴۰\u00A0سانت بود"),
-        inv("سمیعی، ص ۲۳۹ و ج ۲", "سمیعی، ص\u00A0۲۳۹ و ج\u00A0۲", 2),
-        inv("در ۲۵ مهر ۱۴۰۳ آمد", "در ۲۵\u00A0مهر ۱۴۰۳ آمد"),
+        // no-break spaces: a number and its unit, a citation, a day and its month (not «سال ۱۴۰۳»): since 1.14.0 a blue
+        // recommendation, never made by the fixer
+        inv("قد او ۱۴۰ سانت بود", "قد او ۱۴۰ سانت بود"),
+        inv("سمیعی، ص ۲۳۹ و ج ۲", "سمیعی، ص ۲۳۹ و ج ۲", 2),
+        inv("در ۲۵ مهر ۱۴۰۳ آمد", "در ۲۵ مهر ۱۴۰۳ آمد"),
         inv("آمد...دیوارها", "آمد… دیوارها"),
         // an unclosed «« is reported on itself only, and closed (as a suggestion) at the end of its sentence
         { text: "پسرم، «این کلید است.", output: "پسرم، «این کلید است.", errors: [{ range: [6, 7] }] },
@@ -114,7 +115,7 @@ new TextLintTester().run("punctuation", rule, {
         inv("سال 1402 بود.", "سال 1402 بود."),
         inv("رشد 12% بود.", "رشد 12% بود."),
         // 1.6.17: «12,543» has a separator Persian Wikipedia writes «٬»: red, with Persian digits
-        inv("قیمت 12,543 تومان", "قیمت ۱۲٬۵۴۳\u00A0تومان", 2),
+        inv("قیمت 12,543 تومان", "قیمت ۱۲٬۵۴۳ تومان", 2),
         inv("رشد ۹۶% بود.", "رشد ۹۶٪ بود."),
         inv("خط کوتاه -- و خط بلند --- داریم.", "خط کوتاه —\u00A0و خط بلند\u00A0— داریم.", 2),
         inv("او ـ که پدرم بود ـ آمد.", "او —\u00A0که پدرم بود\u00A0— آمد.", 2),

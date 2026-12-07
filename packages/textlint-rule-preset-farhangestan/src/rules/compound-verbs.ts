@@ -158,6 +158,12 @@ export default createPatternRule(() => ({
                 if (isDictionaryWord(m[0])) return null; // «خوش‌نمود»، «برون‌شد»: dictionary words, not verbs
                 // «می‌شد» is one verb (also with Arabic «ي/ى»); «دربرمی‌گرفت»: a preverb before «می»
                 if (/(^|^(بر|در|باز|فرا|فرو|ور|وا|دربر))ن?م[یيى]$|^هم[یيى]$/.test(noun)) return null;
+                // «رانمی‌کنند»: a word run into «نمی‌کنند» («را نمی‌کنند»), not «رانمی» + «کنند» (1.14.0)
+                const mi = noun.match(/^(.{2,}?)(ن?می)$/);
+                if (mi && !isKnown(noun)) {
+                    if (!isKnown(mi[1])) return null;
+                    return { message: `«${mi[1]}» با فاصلۀ کامل از فعل «${mi[2]}${ZWNJ}${verb}» نوشته می‌شود`, replacement: `${mi[1]} ${mi[2]}${ZWNJ}${verb}` };
+                }
                 return {
                     message: `همکرد «${verb}» با فاصلۀ کامل از «${noun}» نوشته می‌شود`,
                     replacement: `${noun} ${verb}`

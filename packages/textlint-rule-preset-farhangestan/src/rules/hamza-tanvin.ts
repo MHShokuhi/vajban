@@ -27,7 +27,7 @@
  * (علاقه، معاینه) نوشته می‌شود. کدام یک، به تلفظ بستگی دارد؛ پس فقط گزارش
  * می‌شود. ترکیب‌های عربی («دایرة‌المعارف») دست نمی‌خورند.
  */
-import { createPatternRule } from "../util/pattern-rule";
+import { createPatternRule, documentText, strStart } from "../util/pattern-rule";
 import { LETTER, WORD_CHAR, START, END } from "../util/persian";
 import arabic from "../dict/arabic.json";
 
@@ -65,6 +65,26 @@ const N = (page: string) => `غلط ننویسیم، ابوالحسن نجفی،
 const AN = "(?:اً|ًا|ا)";
 const AN_ONLY = "(?:اً|ًا)";
 const NOT_ARABIC = (w: string) => `«${w}» عربی نیست و تنوین عربی نمی‌گیرد`;
+
+/**
+ * Is the «"» at `at` a tanvin («اصلا"»), not a quotation mark? The «"» of its line are read in order as openers and
+ * closers: one right after an adverb of the tanvin lists («…ا"») where an opener is due cannot open a quotation (an
+ * opener follows a space), so it is a tanvin; where a closer is due it closes the quotation («او گفت "اصلا" و رفت»).
+ */
+function tanvinQuote(text: string, at: number): boolean {
+    if (text[at] !== '"') return false;
+    const ls = text.lastIndexOf("\n", at - 1) + 1;
+    let open = false;
+    for (let i = ls; i <= at; i++) {
+        if (text[i] !== '"') continue;
+        const w = /([\u0600-\u06FF]+)ا\u064B?$/.exec(text.slice(Math.max(ls, i - 30), i));
+        const candidate = !!w && TANVIN_SET.has(w[1]);
+        if (i === at) return candidate && !open;
+        if (candidate && !open) continue;
+        open = !open;
+    }
+    return false;
+}
 
 export default createPatternRule(() => ({
     source: S_TANVIN,
@@ -133,6 +153,17 @@ export default createPatternRule(() => ({
             // «شخصاَ»، «عینأ»، «واقعاٌ»، «اصلاْ» → «…اً» (1.6.7)
             pattern: new RegExp(`${START}(${TANVIN_STEMS.join("|")})${WRONG_TANVIN}${END}`, "g"),
             check: (m) => ({ message: `تنوین نصب «اً» نوشته می‌شود: «${m[1]}اً»`, replacement: m[1] + "اً", source: S_TANVIN })
+        },
+        {
+            // «اصلا"»، «حتماً"»: the tanvin as «"», as OCR reads it in a scanned book (1.14.0); not a closing quotation mark
+            pattern: new RegExp(`${START}(${TANVIN_STEMS.join("|")})ا\u064B?"`, "g"),
+            check: (m) => {
+                const at = strStart() + m.index + m[0].length - 1;
+                if (!tanvinQuote(documentText(), at)) return null;
+                // «کاملا"آبی»: the space after it lost too
+                const glued = /[\u0600-\u06FF]/.test(documentText()[at + 1] ?? "");
+                return { message: `تنوین نصب «اً» نوشته می‌شود: «${m[1]}اً»`, replacement: m[1] + "اً" + (glued ? " " : ""), source: S_TANVIN };
+            }
         },
         {
             pattern: new RegExp(`${START}(${MISSING_TANVIN.join("|")})${END}`, "g"),

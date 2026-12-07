@@ -1,6 +1,6 @@
 import assert from "assert";
 import { TextlintKernel } from "@textlint/kernel";
-import { DEFAULT_SETTINGS, Msg, lintText, isCertainMsg, isTentative, splitMessage, isAuto, applyCertain } from "../src/lint-setup";
+import { DEFAULT_SETTINGS, Msg, lintText, isCertainMsg, isTentative, isBlue, splitMessage, isAuto, applyCertain } from "../src/lint-setup";
 
 /*
  * What the page shows (since 1.4.0): every yellow or blue item carries its replacement (a
@@ -54,11 +54,16 @@ describe("the page's items", function () {
         assert.ok(per.every((p) => p === per[0] && p.includes("copula-attachment|خامنه‌ای|true")), per.join(" ‖ "));
     });
 
-    it("silent fixes: «هٔ» → «ۀ» (since 1.5.0), a missing tanvin, a comma before another mark, the dash, no-break spaces", async () => {
+    it("silent fixes: «هٔ» → «ۀ» (since 1.5.0), a missing tanvin, a comma before another mark, the dash; no-break spaces blue (1.14.0)", async () => {
         const text = "خانهٔ او ایضا هستند،: علی و ساختمان—مثل کوه به ۲۰ درصد در ۲۵ مهر (ص ۲۳۹)";
-        const auto = (await lint(text)).filter((m) => isAuto(m, text)).map((m) => m.fix!.text);
-        for (const want of ["ۀ", "ایضاً", ":", " —\u00A0", "\u00A0"]) assert.ok(auto.includes(want), `${want} in ${JSON.stringify(auto)}`);
-        assert.strictEqual(auto.filter((x) => x === "\u00A0").length, 3, JSON.stringify(auto));
+        const msgs = await lint(text);
+        const auto = msgs.filter((m) => isAuto(m, text)).map((m) => m.fix!.text);
+        for (const want of ["ۀ", "ایضاً", ":", " —\u00A0"]) assert.ok(auto.includes(want), `${want} in ${JSON.stringify(auto)}`);
+        // a number and its unit, a day and its month, a citation: a recommendation, never made silently (the owner)
+        assert.strictEqual(auto.filter((x) => x === "\u00A0").length, 0, JSON.stringify(auto));
+        const nbsp = msgs.filter((m) => m.fix?.text === "\u00A0" && /فاصلۀ نشکن/.test(m.message));
+        assert.strictEqual(nbsp.length, 3);
+        assert.ok(nbsp.every((m) => isBlue(m) && !isCertainMsg(m)));
     });
 
     it("«ها»ی جمع: «همیشه جدا»: joined «ها» becomes a silent fix only with the setting", async () => {
@@ -87,7 +92,8 @@ describe("the page's items", function () {
         // no typo guess at all («نمونهای»، «تمدنهای»، «خانم»، «خان ما» before 1.5.0)
         assert.deepStrictEqual(shown.filter((m) => m.ruleId === "spelling").map((m) => m.message), []);
         const allowed = new Set(["میرم", "میدم", "میگه", "میگم", "رو", "گرون", "خانما", "اومدم", "توصورتم"]);
-        const odd = shown.filter((m) => !allowed.has(text.slice(m.range[0], m.range[1])));
+        // (and the blue no-break space of «۲۰۰ تومان», 1.14.0)
+        const odd = shown.filter((m) => !allowed.has(text.slice(m.range[0], m.range[1])) && !(isBlue(m) && /فاصلۀ نشکن/.test(m.message)));
         assert.deepStrictEqual(odd.map((m) => `${m.ruleId}: ${splitMessage(m).text}`), [], marks.join(" | "));
         // 1.6.0: the half-space of the spoken form is one of the silent typing fixes
         const all = await lint(text);

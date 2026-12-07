@@ -13,18 +13,39 @@
  * - «بانداز»، «بیانداز» ← «بینداز»؛ «نافتاد» ← «نیفتاد»
  * - «بآموز»، «نآمد» ← «بیاموز»، «نیامد»
  * - «م» (میم نهی، «مآزار» ← «میازار») فقط پیشنهاد (آبی): «مایی» بیشتر «ما» + «یی» است (۱.۶.۱۵).
+ * - «نون نفی» جدا از فعل (۱.۱۴.۰): «ن خواند» ← «نخواند»، «ن یفتاد» ← «نیفتاد»، «ن می‌خواند» ← «نمی‌خواند».
  */
 import { createPatternRule } from "../util/pattern-rule";
-import { START, END, LETTER } from "../util/persian";
+import { START, END, LETTER, LETTER_RANGE, ZWNJ } from "../util/persian";
 import { isKnown } from "../util/words";
 import { corpusBucket } from "../util/speller";
 import { verbForm, isPresentStem } from "./mi-prefix";
 
 const SOURCE = "دستور خط، «به»، تبصرۀ ۲ و ۳، ص ۳۸–۳۹";
 
+/** «ن» alone is no word: the letter's name («حرف ن»، «نون») or a list of letters («م، ن، و») only. */
+const LETTER_NAME_BEFORE = /(?:حرف|حروف|نون|نام|علامت|نشانۀ|نشانه|نشانه‌ی|سورۀ|سوره|سوره‌ی)\s*[«"]?\s*$|(?:^|[\s،,(«])[آ-ی]\s*[،,]\s*$/;
+
 export default createPatternRule(() => ({
     source: SOURCE,
     checks: [
+        {
+            // «ن خواند» ← «نخواند»: «نون نفی» written apart from the verb (1.14.0)
+            pattern: new RegExp(`${START}ن +(${LETTER}[${LETTER_RANGE}${ZWNJ}]*)${END}`, "g"),
+            check: (m) => {
+                const rest = m[1];
+                if (LETTER_NAME_BEFORE.test(m.input.slice(Math.max(0, m.index - 20), m.index))) return null;
+                // the end of the word before, broken off: «بیرو ن آورید» is «بیرون آورید»
+                const prev = m.input.slice(Math.max(0, m.index - 30), m.index).match(/([\p{L}\u200c]+) +$/u)?.[1];
+                if (prev && isKnown(prev + "ن")) return null;
+                const mi = rest.match(new RegExp(`^می${ZWNJ}?(.+)$`));
+                const ok = mi ? !!verbForm(mi[1]) : !!verbForm(rest) || (rest.startsWith("ی") && !isKnown(rest) && (isKnown("ن" + rest) || !!verbForm("ا" + rest.slice(1)) || !!verbForm("آ" + rest.slice(1).replace(/^ا/, ""))));
+                if (!ok || isKnown(rest) && !verbForm(mi ? mi[1] : rest)) return null;
+                // (before «ا/آ» the alef goes and «ی» comes in: «ن آورید» ← «نیاورید»، «ن افتاد» ← «نیفتاد»)
+                const fixed = mi ? "نمی" + ZWNJ + mi[1] : rest[0] === "آ" ? "نیا" + rest.slice(1) : rest[0] === "ا" ? "نی" + rest.slice(1) : "ن" + rest;
+                return { message: `«ن» (نون نفی) به فعل می‌چسبد: «${fixed}»`, replacement: fixed };
+            }
+        },
         {
             pattern: new RegExp(`${START}(ب|ن|م)(ی)?([اآ])(${LETTER}+)${END}`, "g"),
             check: (m) => {
@@ -55,6 +76,16 @@ export default createPatternRule(() => ({
                             replacement: fixed,
                             fix: false,
                             kind: "suggestion"
+                        };
+                    }
+                    // «بآهنگ»: the imperative of a bare stem, or «به» joined to a word of the same letters («به آهنگ»),
+                    // as old books print it: a choice, never red (1.14.0)
+                    if (prefix === "ب" && form === stemForm && !verbForm(stemForm) && isKnown(stemForm)) {
+                        return {
+                            message: `اگر فعل امر است: «${fixed}»؛ اگر «به» + «${stemForm}» است: «به ${stemForm}»`,
+                            replacement: "به " + stemForm,
+                            alternatives: [fixed],
+                            fix: false
                         };
                     }
                     return {

@@ -36,8 +36,9 @@ Options:
                         word's only guess if it just moves spaces and sets no joining letters apart,
                         in place (stdin, --stdout: the text goes to stdout); list what is left
   --loose               with --ocr --fix: put in the first guess of every word of the kinds
-  --keep-spelling       with --ocr --fix: fix only OCR's errors, not the spelling (by default the fixes
-                        the site makes by itself follow: spaces around punctuation, «می», «ها», ZWNJs)
+  --keep-spelling       with --ocr --fix: fix only OCR's errors, not the spelling (by default «درست‌کن»
+                        follows, without the editing rules: spaces around punctuation, «می», «ها»,
+                        ZWNJs and every certain red fix; with --level auto only the silent ones)
   --kinds <list>        with --ocr: only these kinds, comma-separated (broken, joined, letters, old,
                         unknown; default: all; with --fix: the kinds to fix, default joined,broken)
   --color, --no-color   force colours on or off (default: on for a terminal; NO_COLOR is honoured)
@@ -99,7 +100,9 @@ function main(argv: string[]): Promise<number> | number {
     if (!o.ocr && o.kinds !== undefined) return usage("--kinds goes with --ocr");
     if (o.loose && !(o.ocr && o.fix)) return usage("--loose goes with --ocr --fix");
     if (o["keep-spelling"] && !(o.ocr && o.fix)) return usage("--keep-spelling goes with --ocr --fix");
-    if (o.ocr && (o.level !== undefined || o.digits || o.plural !== undefined || o.colloquial || o.register !== undefined || o["no-editing"] || o["editing-off"])) return usage("--ocr takes no settings (only --fix, --stdout, --kinds, --loose, --keep-spelling, --json)");
+    if (o["keep-spelling"] && o.level !== undefined) return usage("--keep-spelling and --level: one or the other");
+    if (o.ocr && o.level !== undefined && o.level !== "auto" && o.level !== "certain") return usage("--level: certain or auto");
+    if (o.ocr && (o.digits || o.plural !== undefined || o.colloquial || o.register !== undefined || o["no-editing"] || o["editing-off"])) return usage("--ocr takes no settings (only --fix, --stdout, --level, --kinds, --loose, --keep-spelling, --json)");
     let kinds: Set<OcrKind> | null = null;
     if (o.kinds !== undefined) {
         const all: OcrKind[] = ["broken", "joined", "letters", "old", "unknown"];
@@ -120,7 +123,7 @@ function main(argv: string[]): Promise<number> | number {
     const color = o["no-color"] ? false : o.color ? true : !("NO_COLOR" in env && env.NO_COLOR !== "") && (env.FORCE_COLOR ? env.FORCE_COLOR !== "0" : !!process.stdout.isTTY && env.TERM !== "dumb");
     const files = args.positionals.length ? args.positionals : ["-"];
     if (files.filter((f) => f === "-").length > 1) return usage('stdin ("-") can be read only once');
-    if (o.ocr) return runOcr(files, kinds, !!o.json, color, !!o.fix, !!o.stdout, !!o.loose, !o["keep-spelling"]);
+    if (o.ocr) return runOcr(files, kinds, !!o.json, color, !!o.fix, !!o.stdout, !!o.loose, o["keep-spelling"] ? false : o.level === "auto" ? "auto" : "certain");
     return run(files, options, !!o.fix, !!o.stdout, !!o.json, color);
 }
 
@@ -199,7 +202,7 @@ function contextOf(text: string, start: number, end: number): string {
 }
 const OCR_LABEL: Record<OcrKind, string> = { broken: "شکسته", joined: "چسبیده", letters: "حرف", old: "املای قدیم", unknown: "ناشناخته" };
 
-async function runOcr(files: string[], kinds: Set<OcrKind> | null, json: boolean, color: boolean, fixing: boolean, toStdout: boolean, loose: boolean, spelling: boolean): Promise<number> {
+async function runOcr(files: string[], kinds: Set<OcrKind> | null, json: boolean, color: boolean, fixing: boolean, toStdout: boolean, loose: boolean, spelling: false | "auto" | "certain"): Promise<number> {
     const rows: Array<{ file: string; text?: string; applied?: OcrSuspect[]; spelling?: Issue[]; suspects: OcrRow[] }> = [];
     let failed = false;
     for (const file of files) {

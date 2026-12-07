@@ -1048,7 +1048,8 @@ export default createPatternRule<Options>((options) => {
                 }
                 const what = places.get(m.index);
                 if (!what || m[0] === "\u00A0") return null;
-                return { message: `میان ${WHAT[what]} فاصلۀ نشکن می‌آید تا در دو سطر نیفتند`, replacement: "\u00A0", source: SOURCE };
+                // a recommendation, not an error (1.14.0, the owner: «۵ ساعت» red was too much): blue, never made silently
+                return { message: `میان ${WHAT[what]} فاصلۀ نشکن می‌آید تا در دو سطر نیفتند`, replacement: "\u00A0", fix: false, kind: "suggestion", source: SOURCE };
             }
         });
     }

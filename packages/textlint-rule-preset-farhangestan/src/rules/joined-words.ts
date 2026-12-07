@@ -135,6 +135,8 @@ function presentStemCompound(word: string): PatternResult | null {
         if (!["", "ی", "ان", "انه", "ها", "های"].includes(tail) || !solidPart(a) || a === "است") continue;
         // «دان»، «خوان»، «بین» end many simple words: require a frequent noun before them
         if (["دان", "خوان", "بین", "یاب"].includes(stem) && !(COMMON_NOUNS.has(a) || (a.endsWith("ی") && COMMON_NOUNS.has(a.slice(0, -1))))) continue;
+        // «قلمدانها»: the plural of a word the farhang writes joined («قلمدان») (1.14.0)
+        if (tail && (isDictionaryWord(a + stem) || BOOK_JOINED.has(a + stem))) continue;
         const fixed = join(a, stem + tail);
         if (fixed === word) continue;
         return { message: `جزء دوم بن مضارع است و با نیم‌فاصله نوشته می‌شود: «${fixed}»`, replacement: fixed, source: "دستور خط، ترکیب‌ها، ب-۲، ص ۶۲" };
@@ -169,8 +171,22 @@ function spokenPlural(word: string): PatternResult | null {
     };
 }
 
+/** ۶. «به» + adverb in -ی: «بسادگی» → «به‌سادگی» */
+function beAdverb(word: string): PatternResult | null {
+    if (!word.startsWith("ب") || !word.endsWith("ی") || word.length < 5) return null;
+    const rest = word.slice(1);
+    // the base must be a known word too: «زودی» ← «زود», «سادگی» ← «ساده»
+    const base = rest.endsWith("گی") ? rest.slice(0, -2) + "ه" : rest.slice(0, -1);
+    // an adverb from an adjective («سادگی» ← «ساده»); «بزندگی»، «بحکمرانی» are «به» + noun
+    if (!isKnown(rest) || !ADJECTIVES.has(base) || COMMON_NOUNS.has(rest) || verbForm(rest) || BOOK_JOINED.has(word)) return null;
+    const fixed = "به" + ZWNJ + rest;
+    return { message: `«به» در قید با نیم‌فاصله نوشته می‌شود: «${fixed}»`, replacement: fixed, source: S_BE };
+}
+
 function check(word: string): PatternResult | null {
     if (NOT_COMPOUNDS.has(word) || SURNAMES.has(word) || word.startsWith("تکن")) return null;
+    // «بدیوار»، «بدنیای»: «به» joined, as old books print it («به دیوار»), not «بدی‌وار»، «بدنی‌ای» (1.14.0)
+    if (word.startsWith("ب") && !word.startsWith("به") && word.length >= 5 && !isKnown(word) && (isKnown(word.slice(1)) || isKnown(word.slice(1).replace(/ی$/, "")))) return beAdverb(word);
     // «سپاسگذار» is «سپاسگزار», not «سپاس‌گذار»: the gozar rule's
     if (gozarCorrection(word)) return null;
     const stemCompound = presentStemCompound(word);
@@ -198,6 +214,10 @@ function check(word: string): PatternResult | null {
 
     // ۱. compounds Hazm writes with ZWNJ
     const compound = fixedCompound(word) && COMPOUNDS[word] ? COMPOUNDS[word] : null;
+    // «دستمالی»: also «دستمال» + «ی» (a handkerchief), not only «دست‌مالی» (1.14.0)
+    if (compound && word.endsWith("ی") && isDictionaryWord(word.slice(0, -1))) {
+        return { message: homographMessage(word, compound, { base: word.slice(0, -1), ending: "ی" }), replacement: compound, alternatives: [word], fix: false, source: S_COMPOUND };
+    }
     if (compound) {
         const other = otherReading(word, compound);
         if (other) return { message: homographMessage(word, compound, other), replacement: compound, alternatives: [word], fix: false, source: S_COMPOUND };
@@ -261,6 +281,8 @@ function check(word: string): PatternResult | null {
         if (/[همتش]$/.test(word) && (isKnown(word.slice(0, -1)) || isKnown(word.slice(0, -1) + "ه"))) continue;
         // «تکمیلی» is «تکمیل» + «ی», not «تک» + «میلی»; «بومیس» is a name
         if (word.endsWith("ی") && isKnown(word.slice(0, -1))) continue;
+        // «هممین»: a letter typed twice («همین»), not «هم» + «مین» (1.14.0)
+        if (prefix.endsWith(rest[0]) && isKnown(prefix + rest.slice(1))) continue;
         if (rest.length >= 3 && isKnown(rest) && (solidPart(rest) || isKnown(join(prefix, rest)))) {
             const fixed = join(prefix, rest);
             return { message: `«${prefix}» با نیم‌فاصله نوشته می‌شود: «${fixed}»`, replacement: fixed, source: S_PREFIX };
@@ -282,17 +304,8 @@ function check(word: string): PatternResult | null {
         }
     }
 
-    // ۶. «به» + adverb in -ی: «بسادگی» → «به‌سادگی»
-    if (word.startsWith("ب") && word.endsWith("ی") && word.length >= 5) {
-        const rest = word.slice(1);
-        // the base must be a known word too: «زودی» ← «زود», «سادگی» ← «ساده»
-        const base = rest.endsWith("گی") ? rest.slice(0, -2) + "ه" : rest.slice(0, -1);
-        // an adverb from an adjective («سادگی» ← «ساده»); «بزندگی»، «بحکمرانی» are «به» + noun
-        if (isKnown(rest) && ADJECTIVES.has(base) && !COMMON_NOUNS.has(rest) && !verbForm(rest) && !BOOK_JOINED.has(word)) {
-            const fixed = "به" + ZWNJ + rest;
-            return { message: `«به» در قید با نیم‌فاصله نوشته می‌شود: «${fixed}»`, replacement: fixed, source: S_BE };
-        }
-    }
+    const adverb = beAdverb(word);
+    if (adverb) return adverb;
 
     // «-گر، -گری» after «ط، ظ» take ZWNJ (ترکیب‌ها، الف-۱، تبصرۀ ۳): «افراطگری» → «افراط‌گری»
     const gar = word.match(/^(.+[طظ])(گر|گری|گرا|گرایی)$/);

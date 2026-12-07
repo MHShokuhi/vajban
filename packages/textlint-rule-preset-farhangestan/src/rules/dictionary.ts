@@ -80,6 +80,10 @@ export default createPatternRule(() => ({
                 const word = m[0];
                 if (BOOK_JOINED.has(word) || HOMOGRAPHS.has(word) || ASKED_ELSEWHERE.has(word)) return null;
                 const key = word.replace(new RegExp(ZWNJ, "g"), "");
+                // «خانه ایکه»: the indefinite «ای» of «خانه» and «که» («خانه‌ای که»), not «ای‌که» (1.14.0)
+                if (key === "ایکه" && /[^\s]ه $/.test(m.input.slice(0, m.index))) {
+                    return { message: `یای نکره پس از «ه» به شکل «ای» و با نیم‌فاصله، و «که» جدا نوشته می‌شود`, replacement: `${ZWNJ}ای که`, start: -1, source: "دستور خط، «یای نکره و مصدری و نسبت»، ص ۴۶" };
+                }
                 const row = FARHANG[key];
                 if (!row) return null;
                 const [preferred, others, page] = row;
@@ -101,6 +105,30 @@ export default createPatternRule(() => ({
                         replacement: preferred,
                         source: suffixoid ? "دستور خط، ترکیب‌ها، الف-۱، تبصرۀ ۵، ص ۶۰" : "دستور خط، ترکیب‌ها، ب-۲، ص ۶۲"
                     };
+                }
+                // «دندان‌های» is not «دندانه‌ای»، «تنش‌و» not «تن‌شو» (1.14.0): a ZWNJ where the farhang's form has none, after
+                // a word of its own, is another word split there
+                const parts = seen.split(ZWNJ);
+                const after = parts.slice(1).join(ZWNJ);
+                if (target && parts.length > 1 && !visibleForm(target).split(ZWNJ).includes(parts[0]) && isKnown(parts[0]) && (["ها", "های", "هایی", "و", "ای", "اش", "ام", "ات"].includes(after) || (after.length >= 2 && isKnown(after)))) return null;
+                // «با دستمالی»: «دستمال» + the indefinite «ی», or «دست‌مالی»; a choice the joined-words rule asks (1.14.0)
+                // and «آشپزان»: the plural of «آشپز», or «آش‌پزان» (the rite): a choice (1.14.0)
+                const ending = word.match(/(ی|ان|ها|های)$/)?.[1];
+                if (target && ending && !word.includes(ZWNJ) && target.includes(ZWNJ) && isKnown(word.slice(0, -ending.length))) {
+                    const base = word.slice(0, -ending.length);
+                    const baseRow = FARHANG[base];
+                    const baseTarget = baseRow ? (FARHANG_OVERRIDES[base] ?? baseRow[0]) : base;
+                    // (a word of its own stays red: «همخوان» ← «هم‌خوان»، no «همخو» + «ان»)
+                    if (baseTarget && visibleForm(baseTarget) === base && (ending === "ی" || !isKnown(word))) {
+                        if (ending === "ی") return null;
+                        return {
+                            message: `اگر «${base}» + «${ending}» است، درست است؛ اگر کلمۀ «${target}» است، ${target.includes(ZWNJ) ? "با نیم‌فاصله" : "پیوسته"}`,
+                            replacement: target,
+                            alternatives: [word],
+                            fix: false,
+                            source: `${SOURCE}، ص ${toPersianDigits(page)}`
+                        };
+                    }
                 }
                 // «پسرو»، «چشمشو»: a word with the spoken «را» (or a pronoun) is far likelier than a rare compound;
                 // and where the farhang itself prints these letters («گلوش») only the 2nd edition's rule differs

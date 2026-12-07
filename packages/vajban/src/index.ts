@@ -145,31 +145,76 @@ function carefulOk(from: string, to: string): boolean {
 }
 
 /**
+ * An old book's join set apart, of the two kinds the rules leave alone: «ب» written «به» («بدیوار» → «به دیوار») and
+ * «را» («اورا» → «او را»); not «همینکه»، «آنوقت»، «یکطرف», which the rules write their own way («همین‌که»).
+ */
+function oldOk(from: string, to: string): boolean {
+    if (/\u200c/.test(from)) return false;
+    const be = /^به [^ ]+$/.test(to) && "ب" + to.slice(3) === from;
+    const ra = /^[^ ]+ را$/.test(to) && to.replace(" ", "") === from;
+    return be || ra;
+}
+
+/**
  * The OCR mode's fixes (1.12.0): the suggestions of the suspects of the given kinds (by default the sure ones, words
  * run together and words cut by a space, carefully) put in the text; the others left for a model or a reader. Then
  * (1.13.0) the fixes the site makes by itself (`fix(text, { level: "auto" })`: spaces around punctuation, «می»,
- * «ها», ZWNJs, Arabic «ي/ك», errors wrong in every context), unless `spelling: false`.
+ * «ها», ZWNJs, Arabic «ي/ك», errors wrong in every context), and (1.14.0) the certain red fixes, as «درست‌کن» without
+ * the language-editing rules; `spelling: "auto"` only the first, `false` neither.
  */
 export async function ocrFix(text: string, options?: OcrFixOptions): Promise<OcrFixResult> {
     textArg(text);
     bool("loose", options?.loose);
-    bool("spelling", options?.spelling);
+    const spelling = options?.spelling;
+    if (spelling !== undefined && typeof spelling !== "boolean" && spelling !== "auto" && spelling !== "certain") fail(`spelling must be true, false, "auto" or "certain"; got ${JSON.stringify(spelling)}`);
     const loose = options?.loose === true;
     const asked = options?.kinds ?? ["joined", "broken"];
     if (!Array.isArray(asked) || asked.some((k) => !OCR_KINDS.includes(k))) throw new TypeError(`vajban: kinds: an array of ${OCR_KINDS.join(", ")}`);
     const kinds = new Set<OcrKind>(asked);
+    const certain = spelling === undefined || spelling === true || spelling === "certain";
     const applied: OcrSuspect[] = [];
     const skipped: OcrSuspect[] = [];
     let out = text;
+    const suspects = await ocr(text);
+    // what the spelling step would do with a piece of text: its red fixes (the silent ones only, with "auto"), one
+    // check for all the pieces
+    const spellingOf = async (pieces: string[]): Promise<Issue[][]> => {
+        const out: Issue[][] = pieces.map(() => []);
+        if (spelling === false || !pieces.length) return out;
+        const starts: number[] = [];
+        let at = 0;
+        for (const p of pieces) { starts.push(at); at += p.length + 2; }
+        for (const i of await check(pieces.join("\n\n"), { editing: false })) {
+            if (i.severity !== "error" || i.replacements.length !== 1 || (!certain && !i.auto)) continue;
+            let k = starts.length - 1;
+            while (k > 0 && starts[k] > i.start) k--;
+            if (i.end <= starts[k] + pieces[k].length) out[k].push({ ...i, start: i.start - starts[k], end: i.end - starts[k] });
+        }
+        return out;
+    };
+    const want = suspects.filter((s) => s.suggestions.length);
+    const said = await spellingOf(want.map((s) => s.suggestions[0]));
+    const ownWord = await spellingOf(want.map((s) => (s.kind === "old" && certain ? s.text : "")));
+    // a split the spelling step would join again («پس‌از» → «پس از» → «پس‌از»): left as it is, so the two never fight
+    // (1.14.0); and an old join the rules write their own way («بزحمت» → «به‌زحمت»): theirs
+    const rejoined = new Set<OcrSuspect>();
+    want.forEach((s, k) => {
+        const sug = s.suggestions[0];
+        if (said[k].some((i) => sug.slice(0, i.start) + i.replacements[0] + sug.slice(i.end) === s.text)) rejoined.add(s);
+        if (ownWord[k].length) rejoined.add(s);
+    });
     // from the end, so the offsets before each change stay true
-    for (const s of [...(await ocr(text))].reverse()) {
+    for (const s of [...suspects].reverse()) {
         // careful (the default): one guess only, only the spacing, no joined letters set apart
-        if (kinds.has(s.kind) && s.suggestions.length && (loose || (s.suggestions.length === 1 && carefulOk(s.text, s.suggestions[0])))) {
+        // (1.14.0) with the certain spelling fixes, also the old books' joins («بدیوار» → «به دیوار»، «اورا» → «او را»)
+        const oldFix = s.kind === "old" && certain && s.suggestions.length === 1 && oldOk(s.text, s.suggestions[0]);
+        if (!rejoined.has(s) && (oldFix || (kinds.has(s.kind) && s.suggestions.length && (loose || (s.suggestions.length === 1 && carefulOk(s.text, s.suggestions[0])))))) {
             out = out.slice(0, s.start) + s.suggestions[0] + out.slice(s.end);
             applied.unshift(s);
         } else skipped.unshift(s);
     }
-    if (options?.spelling === false) return { text: out, applied, skipped, spelling: [] };
-    const f = await fix(out, { level: "auto" });
+    if (spelling === false) return { text: out, applied, skipped, spelling: [] };
+    // (1.14.0) by default also the certain red fixes, as «درست‌کن», without the language-editing rules (a book's style is its own)
+    const f = await fix(out, { level: spelling === "auto" ? "auto" : "certain", editing: false });
     return { text: f.text, applied, skipped, spelling: f.applied };
 }

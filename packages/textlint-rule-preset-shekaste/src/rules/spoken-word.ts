@@ -10,7 +10,8 @@ export default createPatternRule(() => ({
     source: "صورت نوشتاری؛ اصول شکسته‌نویسی، علی صلح‌جو",
     checks: [
         {
-            pattern: new RegExp(`(?<![A-Za-z0-9۰-۹])${START}${LETTER}[${LETTER.slice(1, -1)}${ZWNJ}]+${END}`, "g"),
+            // (not a word cut before a presentation form: «فتح‌اﷲ» is «فتح‌الله», no spoken «فتح‌ا», 1.14.0)
+            pattern: new RegExp(`(?<![A-Za-z0-9۰-۹\uFB50-\uFDFF\uFE70-\uFEFF])${START}${LETTER}[${LETTER.slice(1, -1)}${ZWNJ}]+${END}(?![\uFB50-\uFDFF\uFE70-\uFEFF])`, "g"),
             check: (m) => {
                 const formal = writtenForm(m[0]);
                 if (!formal) return null;

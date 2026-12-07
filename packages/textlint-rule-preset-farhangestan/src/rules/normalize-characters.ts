@@ -18,6 +18,8 @@
  */
 import { createPatternRule, visible } from "../util/pattern-rule";
 import { LETTER, ZWNJ } from "../util/persian";
+import { isKnown } from "../util/words";
+import { verbForm } from "./mi-prefix";
 
 export interface Options {
     /** Convert Arabic-Indic digits to Persian digits. Default: true. */
@@ -179,8 +181,16 @@ export default createPatternRule<Options>((options) => {
             }
         },
         {
-            pattern: new RegExp(`(?<=${LETTER})\\u0640+(?=${LETTER})`, "g"),
-            check: () => ({ message: "کشیده (ـ) در میان کلمه آمده است؛ باید حذف شود", replacement: "" })
+            pattern: new RegExp(`(${LETTER}*)\\u0640+(?=(${LETTER}+))`, "g"),
+            check: (m: RegExpExecArray) => {
+                // 1.14.0: between two words it stands for a break («حس نکنمـحس بکنم»), not a stretch inside one
+                const word = (w: string) => isKnown(w) || !!verbForm(w) || (w.startsWith("ن") && !!verbForm(w.slice(1)));
+                const apart = m[1].length >= 2 && m[2].length >= 2 && !isKnown(m[1] + m[2]) && word(m[1]) && word(m[2]);
+                if (!m[1]) return null;
+                return apart
+                    ? { message: `کشیده (ـ) میان دو کلمه آمده است؛ دو کلمه جدا نوشته می‌شوند: «${m[1]} ${m[2]}»`, replacement: " ", alternatives: [" — "], start: m[1].length }
+                    : { message: "کشیده (ـ) در میان کلمه آمده است؛ باید حذف شود", replacement: "", start: m[1].length };
+            }
         },
         {
             // the same diacritic twice: «لطفاًً»

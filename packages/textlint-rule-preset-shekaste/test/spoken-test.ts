@@ -16,7 +16,7 @@ new TextLintTester().run("spoken-spelling", spokenSpelling, {
     ]
 });
 new TextLintTester().run("spoken-word", spokenWord, {
-    valid: ["قیمت‌ها گران شد.", "ایمون آمد.", "سالو و بارون آمدند.", "رو به دریا", "نون و پنیر"],
+    valid: ["قیمت‌ها گران شد.", "ایمون آمد.", "سالو و بارون آمدند.", "رو به دریا", "نون و پنیر", "دکتر فتح\u200cا\uFDF2 آمد."],
     invalid: [
         { text: "قیمت‌ها گرون شد.", output: "قیمت‌ها گرون شد.", errors: [{}] },
         { text: z("چمدون‹های مسافران"), output: z("چمدون‹های مسافران"), errors: [{}] }

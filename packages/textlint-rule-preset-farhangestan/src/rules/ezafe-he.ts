@@ -512,9 +512,28 @@ export default createPatternRule<Options>((options) => {
                 }
             },
             {
+                // «همۀٔ»، «همهٔٔ»: the hamza twice, as OCR reads it in a scanned book (1.14.0)
+                pattern: new RegExp(`(?<!${LETTER})(${LETTER}*)(?:\u06C0|\u0647\u0654)\u0654+`, "g"),
+                check: (m) => ({
+                    message: `شکل یکدستِ نشانۀ اضافه «${target}» است؛ همزه دو بار آمده`,
+                    replacement: hasPronouncedHe(m[1] + "ه") ? "هٔ" : target,
+                    start: m[1].length
+                })
+            },
+            {
+                // «هم ٔزندگی»، «کرای ٔکالسگه»: the «ه» lost and its hamza on the next word, as OCR reads it (1.14.0); only when
+                // the word with «ه» is one the checker knows («همه»، «کرایه»)
+                pattern: new RegExp(`${START}(${LETTER}+) \u0654(?=${LETTER})`, "g"),
+                check: (m) => {
+                    const base = m[1].endsWith("ه") ? m[1] : m[1] + "ه";
+                    if (!isKnown(base) || hasPronouncedHe(base) || writtenMarkPronounced(base)) return null;
+                    return { message: `شکل یکدستِ نشانۀ اضافه «${target}» است: «${base.slice(0, -1) + target}»`, replacement: base.slice(0, -1) + target + " " };
+                }
+            },
+            {
                 // «خانهٔ» → «خانۀ» (the other way with "he-hamza"); not after a pronounced «ه» («فرماندهٔ»): that is the final-he rule's
                 // (from the first letter of the run only, not from each: the same matches, 1.6.18)
-                pattern: new RegExp(`(?<!${LETTER})(${LETTER}*)${hamza ? "ۀ" : "هٔ"}`, "g"),
+                pattern: new RegExp(`(?<!${LETTER})(${LETTER}*)${hamza ? "ۀ" : "هٔ"}(?!\u0654)`, "g"),
                 check: (m) => {
                     if (hasPronouncedHe(m[1] + "ه")) return null;
                     return { message: `شکل یکدستِ نشانۀ اضافه «${target}» است`, replacement: target, start: m[1].length };

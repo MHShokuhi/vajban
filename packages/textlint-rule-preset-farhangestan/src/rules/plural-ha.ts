@@ -18,7 +18,7 @@ import { missingMadd } from "../util/madd";
 import commonNouns from "../dict/hazm-common-nouns.json";
 import hazmAdjectives from "../dict/hazm-adjectives.json";
 import { createPatternRule } from "../util/pattern-rule";
-import { START, END, LETTER, NON_JOINING, ZWNJ, joinWithHalfSpace } from "../util/persian";
+import { START, END, LETTER, LETTER_RANGE, NON_JOINING, ZWNJ, joinWithHalfSpace } from "../util/persian";
 import { isKnown, isDictionaryWord } from "../util/words";
 
 export interface Options {
@@ -44,9 +44,10 @@ const PATTERN = new RegExp(`${START}(${LETTER}*${JOINING_LETTER})ها(${SUFFIXES
 
 // «کتاب ها» (full space before ها) is wrong in every mode — except «های» as
 // the name of the letter ه («های غیرملفوظ», «های بیان حرکت») or «های و هوی».
+// The word may hold a ZWNJ itself (1.14.0): «پاک‌کن ها» ← «پاک‌کن‌ها».
 const LETTER_NAME_FOLLOWERS = "غیرملفوظ|ملفوظ|بیان|هوز|دوچشم|و +هوی|و +هو";
 const SPACED = new RegExp(
-    `${START}(${LETTER}{2,}) +ها(${SUFFIXES})?${END}(?! +(?:${LETTER_NAME_FOLLOWERS})${END})`,
+    `${START}(${LETTER}[${LETTER_RANGE}${ZWNJ}]*${LETTER}) +ها(${SUFFIXES})?${END}(?! +(?:${LETTER_NAME_FOLLOWERS})${END})`,
     "g"
 );
 

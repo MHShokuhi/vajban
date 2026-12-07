@@ -216,6 +216,13 @@ export default createPatternRule(() => ({
                 const source = e.book
                     ? `دستور خط (ویراست جدید)؛ فرهنگ املایی، ص ${toPersianDigits(e.page)}، «${e.spaced.replace(/ /g, ZWNJ)}» دارد`
                     : `فرهنگ املایی، ص ${toPersianDigits(e.page)}`;
+                // «گم شده است»، «گم شده بود»: a passive verb, not the adjective «گم‌شده»; «افکار گم شده‌ام» both (1.14.0)
+                if (/ (?:شده|کرده|زده|گرفته|خورده|داده|گشته|گردیده|نموده)$/.test(e.spaced)) {
+                    if (/^\s+(?:است|هست|نیست|بود|نبود|باشد|نباشد)[\p{L}]*(?![\p{L}\u200c])/u.test(m.input.slice(m.index + end))) return null;
+                    if (/^\u200c?(?:ام|ای|ایم|اید|اند)$/.test(suf) || /^\u200c(?:ام|ای|ایم|اید|اند)(?![\p{L}\u200c])/u.test(m.input.slice(m.index + end))) {
+                        return { message: `اگر «${m.input.slice(m.index, m.index + end).replace(/\s+/g, " ")}» صفت است، ${how} نوشته می‌شود: «${to}»؛ اگر فعل است، جدا`, replacement: to, fix: false, end, source };
+                    }
+                }
                 if (amb) {
                     if (LIGHT_VERB.test(m.input.slice(m.index + end))) return null;
                     // the last word goes on after a ZWNJ into a word of its own: «کتاب بین‌المللی» (1.6.4)

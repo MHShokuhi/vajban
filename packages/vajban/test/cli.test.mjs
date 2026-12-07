@@ -168,7 +168,9 @@ test("--ocr --fix: the sure kinds fixed (stdin: to stdout; a file: in place), wh
     assert.match(r.out, /2 fixed; 1 suspect word: 1 letters\n$/);
     assert.equal(vajban(["--ocr", "--fix", "--kinds", "letters"], { input: ocrText }).out, ocrText);
     assert.equal(vajban(["--ocr", "--fix", "--loose", "--kinds", "letters"], { input: ocrText }).out, "من شرو ع کردم ازارتباط وجود.\n");
-    assert.equal(vajban(["--ocr", "--fix"], { input: "منکه دیدم.\n" }).out, "منکه دیدم.\n");
+    assert.equal(vajban(["--ocr", "--fix", "--keep-spelling"], { input: "منکه دیدم.\n" }).out, "منکه دیدم.\n");
+    assert.equal(vajban(["--ocr", "--fix", "--level", "auto"], { input: "منکه دیدم.\n" }).out, "منکه دیدم.\n");
+    assert.equal(vajban(["--ocr", "--fix"], { input: "منکه دیدم.\n" }).out, "من که دیدم.\n");
     assert.equal(vajban(["--ocr", "--fix", "--loose"], { input: "منکه دیدم.\n" }).out, "من که دیدم.\n");
     // the spelling after: the site's own fixes; --keep-spelling leaves it
     assert.equal(vajban(["--ocr", "--fix"], { input: "ازارتباط ، میخواستم بگویم.\n" }).out, "از ارتباط، می‌خواستم بگویم.\n");
@@ -179,7 +181,7 @@ test("--ocr --fix: the sure kinds fixed (stdin: to stdout; a file: in place), wh
 });
 
 test("usage and file errors: exit status 2", () => {
-    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--level", "auto"], ["--loose"], ["--ocr", "--loose"], ["--keep-spelling"], ["--ocr", "--keep-spelling"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
+    for (const args of [["--kinds", "old"], ["--ocr", "--kinds", "x"], ["--ocr", "--level", "auto"], ["--loose"], ["--ocr", "--loose"], ["--keep-spelling"], ["--ocr", "--keep-spelling"], ["--ocr", "--fix", "--keep-spelling", "--level", "auto"], ["--ocr", "--fix", "--level", "all"], ["--ocr", "--plural", "apart"], ["--bogus"], ["--plural", "x"], ["--editing-off", "nope"], ["--register", "x"], ["--stdout"], ["--level", "auto"], ["--fix", "--level", "all"], ["-", "-"]]) {
         const r = vajban(args, { input: GOOD });
         assert.equal(r.code, 2, args.join(" "));
         assert.match(r.err, /^vajban: .*\nTry "vajban --help"\.\n$/, args.join(" "));

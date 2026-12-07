@@ -227,11 +227,17 @@ export interface OcrFixOptions {
      */
     loose?: boolean;
     /**
-     * After the OCR fixes, make the fixes the site makes by itself, as `fix(text, { level: "auto" })` (1.13.0): spaces
-     * around punctuation, «می»، «ها»، ZWNJs, Arabic «ي/ك», errors wrong in every context («بخصوص» → «به‌خصوص»).
-     * Default `true`; `false` keeps the printing's spelling and fixes only OCR's errors.
+     * After the OCR fixes, the spelling:
+     * - `"certain"` (the default; `true` is the same, 1.14.0): what the site's «درست‌کن» makes, as
+     *   `fix(text, { editing: false })`: the silent typing fixes, then every certain red fix of the orthography rules
+     *   («اطاق» → «اتاق»، «همینکه» → «همین‌که»، «بی اختیار» → «بی‌اختیار»), never a choice or a yellow one, never the
+     *   language-editing rules (a book's style is its own). And the old books' joined «ب» and «را» set apart
+     *   («بدیوار» → «به دیوار»، «اورا» → «او را»), where the rules do not write the word their own way;
+     * - `"auto"`: only the silent typing fixes, as `fix(text, { level: "auto" })` (1.13.0): spaces around punctuation,
+     *   «می»، «ها»، ZWNJs, Arabic «ي/ك», errors wrong in every context («بخصوص» → «به‌خصوص»);
+     * - `false`: none; the printing's spelling kept, only OCR's errors fixed.
      */
-    spelling?: boolean;
+    spelling?: boolean | "auto" | "certain";
     /**
      * The kinds to fix. Default `["joined", "broken"]`: on a whole book the careful fixes were 82% exactly right, 12%
      * half right, 3% wrong, 2% on a sound word (loose: 81%, 13%, 4%, 2%). `letters` is less sure, `old` is the old
@@ -259,12 +265,12 @@ export interface OcrFixResult {
  * The OCR mode, fixing: {@link ocr}'s suggestions for the sure kinds put in the text, carefully (see
  * {@link OcrFixOptions.loose}), the rest returned to judge. For a pipeline that OCRs books and publishes them: run it
  * after the OCR, keep the raw text, publish the result, and send `skipped` (with the words around each) to a strong
- * model or a reader if you can. It fixes OCR's errors, not the spelling: for that run {@link fix} after it, never on
- * raw OCR.
+ * model or a reader if you can. Then it fixes the spelling (see {@link OcrFixOptions.spelling}): run it on the raw
+ * OCR, not {@link fix}, whose guesses are for a writer's text, not OCR's.
  * Runs locally, no server.
  *
  * @param text The OCR text (a page or a chapter at a time is best).
- * @throws {TypeError} If `text` is not a string or a kind is unknown.
+ * @throws {TypeError} If `text` is not a string, a kind is unknown or an option has a wrong value.
  *
  * @example
  * ```js

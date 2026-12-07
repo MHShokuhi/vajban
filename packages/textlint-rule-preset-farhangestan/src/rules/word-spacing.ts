@@ -22,7 +22,7 @@
  *    پیشنهاد، چون «همی»ِ تأکید با فاصله نوشته می‌شود.
  */
 import { createPatternRule, PatternResult } from "../util/pattern-rule";
-import { START, END, LETTER, ZWNJ, isNonJoining } from "../util/persian";
+import { START, END, LETTER, LETTER_RANGE, ZWNJ, isNonJoining } from "../util/persian";
 import { isKnown, isDictionaryWord, BOOK_JOINED } from "../util/words";
 import { verbForm } from "./mi-prefix";
 import { missingMadd } from "../util/madd";
@@ -105,6 +105,9 @@ function afterBe(rest: string): string {
     return "به " + rest;
 }
 
+/** A span of time before «پیش» (ago): «دو هفته پیش»، «چندی پیش»، «مدتی پیش»، «سال‌ها پیش». */
+const AGO_BEFORE = new RegExp(`(?:^|[^${LETTER_RANGE}${ZWNJ}])(?:روز|شب|هفته|ماه|سال|قرن|ساعت|دقیقه|ثانیه|لحظه|مدت|چند|اندک|کم|دیر|زمان|دوره|نسل|دهه)(?:ی|ها|${ZWNJ}ها|${ZWNJ}ای|هایی|${ZWNJ}هایی|\u0654)? +$|(?:^|[^${LETTER_RANGE}${ZWNJ}])(?:هفتۀ|دورۀ|دهۀ) +$`);
+
 function spacedPrefix(prefix: string, rest: string): PatternResult | null {
     // «کار پیش رفت»; but a noun in -ی from a present stem is fine: «پیش بینی»، «باز آفرینی»
     if (FUNCTION_WORDS.has(rest)) return null;
@@ -176,6 +179,10 @@ function joinedWord(word: string, prev = "", next = ""): PatternResult | null {
     // word of the word lists («بهمین» ← «به همین»، «بهمراه» ← «به‌همراه») is theirs, not «به» + «مین» (1.6.7)
     if (word.startsWith("به") && !/^به(شون|تون|مون|شان|تان|مان)$/.test(word) && !LIST_FORMS.has(word)) {
         const rest = word.slice(2);
+        // «بهمه» is «به همه» (a joined «ب» before «همه»), not «به مه» (1.14.0)
+        if (rest.length >= 2 && isKnown(word.slice(1)) && (commonNoun(word.slice(1)) || ["همه", "همین", "همان", "هیچ"].includes(word.slice(1)))) {
+            return { message: `«به» در نقش حرف اضافه با فاصلۀ کامل نوشته می‌شود: «به ${word.slice(1)}»`, replacement: "به " + word.slice(1), source: S_BE };
+        }
         if (rest.length >= 2 && (commonNoun(rest) || BE_ZWNJ.has(rest))) {
             const fixed = afterBe(rest);
             const how = fixed.includes(ZWNJ) ? "در قید و حرف اضافۀ مرکّب با نیم‌فاصله" : "در نقش حرف اضافه با فاصلۀ کامل";
@@ -297,7 +304,11 @@ export default createPatternRule(() => ({
         {
             // «باز آفرینی»، «زیست فناوری»
             pattern: new RegExp(`${START}(${PREFIXES.join("|")}) +(${LETTER}{2,})${END}`, "g"),
-            check: (m) => spacedPrefix(m[1], m[2])
+            check: (m) => {
+                // «چند هفته پیش درس را…»، «چندی پیش غذا را…»: «ago», not «پیش‌درس» (1.14.0)
+                if (m[1] === "پیش" && AGO_BEFORE.test(m.input.slice(0, m.index))) return null;
+                return spacedPrefix(m[1], m[2]);
+            }
         },
         {
             // «هم وطن»: a suggestion only, «هم» is also the adverb «also»

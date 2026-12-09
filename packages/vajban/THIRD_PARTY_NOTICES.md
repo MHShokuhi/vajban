@@ -28,6 +28,7 @@ them is bound by those terms too: in particular, the Farhangestan data allows
 | `dist/data/multi-spelling.json`، `book-joined.json`، `compounds.json`، `arabic.json`، `hamza.json`، و مثال‌ها و ارجاع‌های قاعده‌ها | [دستور خطّ فارسی (ویراست جدید)](https://apll.ir/wp-content/uploads/2023/07/Dastour-e-Khat-17.04.1402.pdf)، فرهنگستان زبان و ادب فارسی، ۱۴۰۱ | همان |
 | `dist/data/spelling-lexicon.json` (بسامد واژه‌ها)، `dist/data/ezafe-model.json` و `dist/data/ra-model.json` (وزن‌های مدل) | ویکی‌پدیای فارسی (fa.wikipedia.org)، به قلم ویرایشگرانش | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)؛ این فایل‌ها با همین مجوز منتشر می‌شوند |
 | `dist/data/spaced-compounds.json` | ترکیب‌های فرهنگ املایی (فرهنگستان) که با شمارش متن ویکی‌پدیای فارسی برگزیده شده‌اند؛ فقط واژه‌ها و شمارها، بی‌متن ویکی‌پدیا | شرایط دادهٔ فرهنگستان |
+| `dist/data/spelling-lexicon.json` (فیلد `lilak`: فهرست واژه‌ها) | [Lilak](https://github.com/b00f/lilak)، © 2015 Mostafa Sedaghat Joo | Apache 2.0 |
 | `dist/data/hazm-*.json`، `dist/data/ezafe-pos.json` | [Hazm](https://github.com/roshan-research/hazm) | MIT (متن زیر) |
 | `dist/data/names.json` (فهرست نام‌ها، تا غلط‌یاب نام‌ها را غلط نگیرد) | [persianwords](https://github.com/jadijadi/persianwords)؛ [persian-names](https://github.com/armanyazdi/persian-names) (آرمان یزدی)؛ [persian-names](https://github.com/nabidam/persian-names) (nabidam)؛ [persian-gender-by-name](https://github.com/farbodbj/persian-gender-by-name) | به‌ترتیب CC0 1.0؛ MIT، © 2022 Arman Yazdi؛ MIT، © 2024 nabidam؛ Apache 2.0 |
 | قاعده‌های حالت گفت‌وگو (`textlint-rule-preset-shekaste`) | اصول شکسته‌نویسی، علی صلح‌جو | فقط ارجاع؛ متنی از کتاب در مخزن نیست |
@@ -66,6 +67,13 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Lilak
+
+The field `lilak` of `dist/data/spelling-lexicon.json` lists the words of Lilak's lexicon and
+`dic_users` (https://github.com/b00f/lilak), Copyright 2015 Mostafa Sedaghat Joo, licensed under the Apache
+License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Changes: words only, without part-of-speech
+tags or ZWNJs, Arabic «ي/ك» written «ی/ک».
 
 ## Bundled npm packages
 

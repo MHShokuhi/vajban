@@ -73,7 +73,23 @@ export function nameFirst(w: string): boolean {
 }
 
 /** Load the lexicon (the site loads it lazily; Node loads the bundled file). */
-export function loadSpellingLexicon(data: { buckets: Record<string, string>; accept?: string; encyclopedic?: string; namefirst?: string }): void {
+/** Lilak's words (1.15.0, scripts/spelling/add-lilak.cjs): words, and the corrections a word that exists nowhere may get. */
+let LILAK = new Set<string>();
+/**
+ * Lilak counts in the spelling checks only (spellingCheck, nonwordFix, unaccounted): it has rare verb forms and pieces
+ * («ابوا»، «لولید») that would change what the other rules (ZWJ, OCR) read as a word.
+ */
+let lilakOn = false;
+function withLilak<T>(f: () => T): T {
+    const was = lilakOn;
+    lilakOn = true;
+    try {
+        return f();
+    } finally {
+        lilakOn = was;
+    }
+}
+export function loadSpellingLexicon(data: { buckets: Record<string, string>; accept?: string; encyclopedic?: string; namefirst?: string; lilak?: string }): void {
     const m = new Map<string, number>();
     for (const [b, words] of Object.entries(data.buckets)) {
         if (!words) continue;
@@ -81,6 +97,8 @@ export function loadSpellingLexicon(data: { buckets: Record<string, string>; acc
     }
     LEX = m;
     ACCEPT = new Set(data.accept ? data.accept.split(" ") : []);
+    // (a form the book's lists correct is no word, whatever Lilak has)
+    LILAK = new Set(data.lilak ? data.lilak.split(" ").filter((w) => !LISTED.has(w)) : []);
     ENCYCLOPEDIC = new Set(data.encyclopedic ? data.encyclopedic.split(" ") : []);
     NAME_FIRST = new Set(data.namefirst ? data.namefirst.split(" ") : []);
 }
@@ -111,12 +129,12 @@ export const MAX_WORD = 40;
  * In the lexicon or the word lists (1.6.18): such a word is never a typo, so the spelling rule asks nothing else about it
  * (checkWord returns null for it, whatever the sentence).
  */
-export function inLexicon(raw: string): boolean {
+export function inLexicon(raw: string, lilak = false): boolean {
     const L = lex();
     if (!L || L.size === 0) return false;
     const word = normalize(raw);
     const sk = skeleton(word);
-    return L.has(sk) || isKnown(word) || isKnown(sk);
+    return L.has(sk) || (lilak && LILAK.has(sk)) || isKnown(word) || isKnown(sk);
 }
 
 export function spellingReady(): boolean {
@@ -188,10 +206,12 @@ function verbAfterB(w: string): boolean {
  * `piece`: `w` is what the affixes left of a word, not the word itself. `loose`: the rule before 1.10.0 (any two letters a
  * word, «ب» before any word, «د» after any word), kept to tell a doubtful word (below, checkWord).
  */
+/** The least bucket a piece needs to count (0: in the lexicon at all); nonwordFix asks for a piece seen ≈ 32 times. */
+let pieceMin = 0;
 function acceptedSkeleton(w: string, depth: number, piece = false, loose = false): boolean {
     const L = lex() ?? NO_LEX; // the page fetches the lexicon after it opens
     if (w.length <= 2) return loose || !piece || L.size === 0 || shortPiece(w, L);
-    if (L.has(w) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
+    if ((pieceMin ? (L.get(w) ?? -1) >= pieceMin : L.has(w)) || (lilakOn && LILAK.has(w)) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
     // infinitives: «انجامیدن» ← «انجامید»
     if (w.endsWith("ن") && PAST_STEMS.has(w.slice(0, -1))) return true;
     if (depth === 0) return false;
@@ -203,6 +223,8 @@ function acceptedSkeleton(w: string, depth: number, piece = false, loose = false
     for (const s of SUFFIXES) {
         // «د» is a verb's ending: the verb forms are verbForm's («گیرد»، «بیفتد»), not a word + «د» («فتن» + «د»، «وب» + «د»)
         if (!w.endsWith(s) || w.length - s.length < 2 || (s === "د" && !loose)) continue;
+        // (nonwordFix: a common ending on a stem of three letters at least; «ذمین» is no «ذم» + «ین»)
+        if (pieceMin && (w.length - s.length < 3 || ["ین", "ان", "ات", "گان", "گی", "ه", "ست", "ند", "ید", "یم"].includes(s))) continue;
         const stem = w.slice(0, -s.length);
         if (acceptedSkeleton(stem, depth - 1, true, loose)) return true;
         if ((s === "گی" || s === "گان") && acceptedSkeleton(stem + "ه", depth - 1, true, loose)) return true; // «خستگی» ← «خسته»
@@ -456,12 +478,15 @@ export function spokenInflection(w: string, loose = false, depth = 2): boolean {
  * another script or a digit beside it: the rule leaves the word alone); `MIN_STRANGE` letters at least.
  */
 export function unaccounted(raw: string): boolean {
+    return withLilak(() => unaccounted1(raw));
+}
+function unaccounted1(raw: string): boolean {
     const L = lex();
     if (!L || L.size === 0 || raw.length > MAX_WORD) return false;
     const word = normalize(raw);
     const sk = skeleton(word);
     if (sk.length < MIN_STRANGE || ![...sk].every((c) => ALPHABET.includes(c))) return false;
-    if (L.has(sk) || isKnown(word) || isKnown(sk) || ACCEPT.has(sk) || NAMES.has(sk) || LISTED.has(sk) || verbForm(sk)) return false;
+    if (L.has(sk) || LILAK.has(sk) || isKnown(word) || isKnown(sk) || ACCEPT.has(sk) || NAMES.has(sk) || LISTED.has(sk) || verbForm(sk)) return false;
     return !accepted(word, true) && !spokenInflection(sk, true) && !wordsRunTogether(sk, L, 2);
 }
 export const MIN_STRANGE = 6;
@@ -610,7 +635,7 @@ export function spellingCheck(raw: string, spokenSentence = false): SpellResult 
     const mk = (spokenSentence ? "s\0" : "") + word;
     const cached = memo2.get(mk);
     if (cached !== undefined) return cached;
-    const result = keepZwnj(word, checkWord(word, L, spokenSentence));
+    const result = keepZwnj(word, withLilak(() => checkWord(word, L, spokenSentence)));
     if (memo2.size > 20000) memo2.clear();
     memo2.set(mk, result);
     return result;
@@ -809,4 +834,194 @@ export function doubledTypo(word: string, vowelsToo = true): string | null {
         if (w.length >= 3 && isKnown(w) && (corpusBucket(w) ?? -1) >= 10) found.add(w);
     }
     return found.size === 1 ? [...found][0] : null;
+}
+
+/**
+ * A word that exists nowhere (1.15.0, the owner: «چیزی که وجود نداره حتما قرمز بگیره»): not in the lexicon, the word lists,
+ * the blogs' words, the names, no verb form or spoken form, and one frequent word one typing slip away. Returns that word,
+ * and how it was found, or null.
+ */
+export type NonwordFix = { to: string; kind: EditKind; bucket: number; margin: number; affix: boolean; known: boolean; encyclopedic: boolean; split: number; others?: string[] };
+const NONWORD_BONUS: Record<EditKind, number> = { homophone: 6, missing: 5, double: 5, swap: 4, near: 3, extra: 1, other: 0 };
+/** Is `w` (letters only) a word of some list, the lexicon, the blogs' words or a form of one? */
+function exists(w: string, L: Map<string, number>, blogs = true): boolean {
+    return L.has(w) || LILAK.has(w) || isKnown(w) || (blogs && ACCEPT.has(w)) || NAMES.has(w) || LISTED.has(w) || INFORMAL.has(w) || !!verbForm(w) || spokenInflection(w, true) || isName(w, L);
+}
+/** The best word one edit from `w` (letters only), and how far ahead of the next it is. */
+function bestEdit(w: string, L: Map<string, number>, minBucket: number): Omit<NonwordFix, "affix" | "split"> | null {
+    const scored: Array<{ c: string; b: number; kind: EditKind; s: number }> = [];
+    const seen = new Set<string>();
+    for (const c of edits1(w)) {
+        if (seen.has(c)) continue;
+        seen.add(c);
+        const b = L.get(c);
+        if (b === undefined || b < minBucket) continue;
+        const kind = editKind(w, c);
+        scored.push({ c, b, kind, s: Math.min(b, 14) + NONWORD_BONUS[kind] });
+    }
+    if (!scored.length) return null;
+    scored.sort((a, b) => b.s - a.s);
+    const [top, next] = scored;
+    return { to: top.c, kind: top.kind, bucket: top.b, margin: next ? top.s - next.s : 99, known: isKnown(top.c) || LILAK.has(top.c), encyclopedic: ENCYCLOPEDIC.has(top.c) };
+}
+/**
+ * The word one sure homophone letter away from `w` (ت/ط، س/ص/ث، ز/ذ/ض/ظ، ه/ح، ق/غ), when it is the only common one: no
+ * other such word within three buckets (≈ 8 times as rare).
+ */
+function homophoneOf(w: string, L: Map<string, number>): Omit<NonwordFix, "affix" | "split"> | null {
+    const found: Array<[string, number]> = [];
+    for (let i = 0; i < w.length; i++) {
+        const g = SURE_SOUND_ALIKE.find((x) => x.includes(w[i]));
+        if (!g) continue;
+        for (const a of g) {
+            if (a === w[i]) continue;
+            const c = w.slice(0, i) + a + w.slice(i + 1);
+            const b = L.get(c);
+            if (b !== undefined && b >= 4) found.push([c, b]);
+        }
+    }
+    if (!found.length) return null;
+    found.sort((a, b) => b[1] - a[1]);
+    const [[c, b], next] = found;
+    const known = (x: string) => isKnown(x) || LILAK.has(x);
+    if (next && next[1] >= b - 3) {
+        // two common words («هیاط»: «حیاط» or «حیات»): wrong for sure, which one is the writer's to say
+        const both = found.filter(([x, xb]) => xb >= 8 && known(x) && !ENCYCLOPEDIC.has(x)).map(([x]) => x);
+        if (both.length >= 2 && found.filter(([, xb]) => xb >= b - 3).length === both.length) return { to: both[0], kind: "homophone", bucket: b, margin: 0, known: true, encyclopedic: false, others: both.slice(1) };
+        return null;
+    }
+    return { to: c, kind: "homophone", bucket: b, margin: next ? b - next[1] : 99, known: known(c), encyclopedic: ENCYCLOPEDIC.has(c) };
+}
+/** Endings a misspelt word may carry («صعیفی»، «داشکده‌ها»): the correction is the stem's, the ending kept. */
+const NONWORD_ENDINGS = ["هایشان", "هایتان", "هایمان", "هایی", "های", "ها", "ترین", "تر", "ای", "یی", "ی", "ام", "ات", "اش", "مان", "تان", "شان", "م", "ت", "ش", "ان"];
+/**
+ * A word that exists nowhere (1.15.0, the owner: «چیزی که وجود نداره حتما قرمز بگیره»): not in the lexicon, the word lists,
+ * Lilak, the blogs' words, the names, no verb form or spoken form; and the most likely word one edit away, or of its stem
+ * when it carries an ending. `raw` keeps its ZWNJs in the answer («داشکده‌ها» → «دانشکده‌ها»).
+ */
+export function nonwordFix(raw: string, minBucket = 5): NonwordFix | null {
+    return withLilak(() => nonwordFix1(raw, minBucket));
+}
+function nonwordFix1(raw: string, minBucket: number): NonwordFix | null {
+    const L = lex();
+    if (!L || L.size === 0 || raw.length > MAX_WORD) return null;
+    const word = normalize(raw);
+    const w = skeleton(word);
+    if (w.length < 3 || ![...w].every((c) => ALPHABET.includes(c))) return null;
+    if (isKnown(word) || exists(w, L, false)) return null;
+    // a sure homophone of a frequent word: wrong though many blogs write it («لحضه»، «اظافه») or it reads as a word with an
+    // ending («ثورت» = «ثور» + «ت», «هرکت»)
+    const homo = homophoneOf(w, L);
+    if (homo && homo.bucket >= 11) return { ...homo, affix: false, split: -1 };
+    if (ACCEPT.has(w)) return null;
+    // a known word with affixes, each part common («کودکمان»، «همکارتان»، «سوالم»): a word (but «خاسیت» is no «خاسی» + «ت»)
+    pieceMin = 5;
+    let strong = false;
+    try {
+        strong = accepted(word);
+    } finally {
+        pieceMin = 0;
+    }
+    if (strong) return null;
+    // two words run together («رویاست»، «هاشناخته»، «ازمد»): how common the rarer of the two is (a function word or
+    // «است» counts as very common), for nonwordRed to weigh against the correction
+    let split = -1;
+    for (let i = 1; i < w.length - 1; i++) {
+        const a = w.slice(0, i);
+        const b = w.slice(i);
+        const f = (x: string) => (FUNCTION_WORDS.has(x) || x === "ها" || x === "ست" || x === "است" ? 20 : x.length >= 3 ? (L.get(x) ?? (isKnown(x) || LILAK.has(x) ? 8 : -1)) : -1);
+        split = Math.max(split, Math.min(f(a), f(b)));
+    }
+    const affix = accepted(word);
+    if (homo && homo.bucket >= 6 && !affix) return { ...homo, affix, split };
+    const whole = bestEdit(w, L, minBucket);
+    if (whole && whole.bucket >= NONWORD_BUCKET) return { ...whole, affix, split };
+    for (const e of NONWORD_ENDINGS) {
+        // the ending as written: after a ZWNJ or joined
+        const m = word.match(new RegExp(`^(.{3,}?)(\u200c?)${e}$`));
+        if (!m) continue;
+        const stem = skeleton(m[1]);
+        if (exists(stem, L)) return null; // a word with an ending: «ضعیفی» is not reached here
+        const r = bestEdit(stem, L, minBucket);
+        // (a stem ending in «ه» takes its endings another way: «تغذیه‌مان»، «خانه‌ای»)
+        if (r && r.bucket >= NONWORD_BUCKET && (m[2] || !r.to.endsWith("ه"))) return { ...r, to: r.to + m[2] + e, affix, split };
+    }
+    return whole ? { ...whole, affix, split } : null;
+}
+
+/**
+ * A word that exists nowhere with one clear correction (1.15.0): red. `sure`: a typing slip of a kind that was right on the
+ * judged corpora (a homophone, a letter left out, typed twice or one too many inside the word, two letters swapped, a
+ * neighbouring key or look-alike letter): «درست‌کن» makes it. Otherwise (another letter changed, «پلتورم» ← «پلتفرم»)
+ * the word is wrong but the correction a guess: red, a button, never made without asking.
+ */
+export const NONWORD_BUCKET = 9;
+/**
+ * Is there a word two sure homophone letters away from `w` as common as the one-edit correction `r`? Then which one is
+ * meant is not sure («مثلحت»: «مصلحت» or «مسلحت»; «هیاط»: «حیاط» or «حیات»): `r` only when there is none.
+ */
+function twoHomophones(w: string, r: NonwordFix): NonwordFix | null {
+    const L = lex() ?? NO_LEX;
+    const alts = (c: string) => SURE_SOUND_ALIKE.find((g) => g.includes(c))?.split("").filter((x) => x !== c) ?? [];
+    for (let i = 0; i < w.length; i++)
+        for (const a of alts(w[i]))
+            for (let j = i + 1; j < w.length; j++)
+                for (const b of alts(w[j])) {
+                    const c = w.slice(0, i) + a + w.slice(i + 1, j) + b + w.slice(j + 1);
+                    if ((L.get(c) ?? -1) >= Math.min(r.bucket - 1, 6)) return null;
+                }
+    return r;
+}
+/** The letter `long` has and `short` (one letter shorter) has not. */
+function missingLetter(short: string, long: string): string {
+    for (let i = 0; i < long.length; i++) if (short[i] !== long[i]) return long[i];
+    return "";
+}
+/** Do `a` and `b` (one letter apart) differ by two letters of one of `groups`? */
+function sameGroup(a: string, b: string, groups: string[]): boolean {
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) if (a[i] !== b[i]) return groups.some((g) => g.includes(a[i]) && g.includes(b[i]));
+    return false;
+}
+export function nonwordRed(raw: string): { to: string; sure: boolean; others?: string[] } | null {
+    const w = skeleton(normalize(raw));
+    // a hamza letter (the hamza rules), «ئ» inside a word (mostly a foreign name: «بوئنگ»، «شئر»); a verb with «می»
+    // (a spoken form: «میشناسنت») or «تو» run into a word («تومتن»): the verb and run-together checks
+    if (/[ءأؤإ]/.test(w) || /ئ./.test(w) || /^ن?می/.test(w) || (w.startsWith("تو") && inLexicon(w.slice(2)))) return null;
+    const r0 = nonwordFix(raw, 5);
+    // two homophones swapped («مثلحت» ← «مصلحت», not «مسلحت»): the likelier word wins over one edit
+    const r = r0 && r0.kind === "homophone" ? twoHomophones(w, r0) : r0;
+    if (!r || !r.known || r.encyclopedic || r.bucket < (r.kind === "homophone" ? 6 : NONWORD_BUCKET) || (r.margin < 3 && !r.others)) return null;
+    // a letter too many at the start is a word run into the next one («وپرچم» is «و پرچم»): the run-together checks
+    if (r.kind === "extra" && w.slice(1) === skeleton(r.to)) return null;
+    if (r.affix && r.bucket < NONWORD_BUCKET + 1) return null;
+    // two words run together, about as common as the correction: a space left out, not a typo («ذوباره» is «دوباره»)
+    if (r.split >= r.bucket - 2) return null;
+    // «و» run into a word («وجانان»، «وشستن»): «و» and the word
+    if (w.startsWith("و") && (inLexicon(w.slice(1)) || ACCEPT.has(w.slice(1)))) return null;
+    // a letter too many or another letter changed: on held-out Wikipedia and the blogs mostly a name or a spoken form
+    // («کارکی» → «کاری»، «خالدان» → «خاندان»، «بهنره» for «بهتره»)
+    if (r.kind === "extra" || r.kind === "other") return null;
+    // a homophone of the sure groups only (not «ا/آ/ع» or «ئ/ی», words spelt either way)
+    if (r.kind === "homophone" && !sameGroup(w, skeleton(r.to), SURE_SOUND_ALIKE)) return null;
+    const to = skeleton(r.to);
+    // the first letter changed, left out or swapped: on held-out Wikipedia mostly a name («تیروس» → «ویروس»، «قوقی» →
+    // «حقوقی»، «لهل» → «اهل»); only a sure homophone or the same shape with other dots, of a frequent word («صعیف» → «ضعیف»)
+    if (w[0] !== to[0] && !(r.kind === "homophone" || (r.kind === "near" && r.bucket >= 11 && LOOK_ALIKE.some((g) => g.includes(w[0]) && g.includes(to[0]))))) return null;
+    // a vowel letter left out: a name spelt another way («فرملی» ← «فرمولی»)
+    if (r.kind === "missing" && /[اوی]/.test(missingLetter(w, to))) return null;
+    return r.others ? { to: r.to, sure: false, others: r.others } : { to: r.to, sure: true };
+}
+
+/**
+ * A word that exists nowhere, one frequent word away by an edit nonwordRed does not trust (another letter changed: «پلتورم»
+ * ← «پلتفرم»): a guess, yellow (1.15.0). The word, or null.
+ */
+export function nonwordGuess(raw: string): string | null {
+    const w = skeleton(normalize(raw));
+    if (/[ءأؤإ]/.test(w) || /ئ./.test(w)) return null;
+    const r = nonwordFix(raw, 5);
+    if (!r || !r.known || r.encyclopedic || r.bucket < NONWORD_BUCKET || r.margin < 3 || r.split >= r.bucket || r.affix) return null;
+    if (r.kind !== "other" || w[0] !== skeleton(r.to)[0] || w.length < 5) return null;
+    return r.to;
 }

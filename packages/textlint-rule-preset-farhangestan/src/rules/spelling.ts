@@ -14,7 +14,7 @@
 import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText } from "../util/pattern-rule";
 import { START, END, LETTER, ZWNJ } from "../util/persian";
-import { spellingCheck, sureHomophone, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
+import { spellingCheck, sureHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
 import { spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
@@ -99,7 +99,7 @@ const PERSIAN_WORD = new RegExp(`^${LETTER}[${"\\u0621-\\u063A\\u0641-\\u064A\\u
  * its Latin spelling in the same clause («جاثی، معادل انگلیسی Hercules») or an Arabic «ال…» word
  * («نیاطی القلب»).
  */
-function nameContext(input: string, start: number, end: number, neighbours = true): boolean {
+function nameContext(input: string, start: number, end: number, neighbours: boolean | "list" = true): boolean {
     const SEP = /[\s«»"'()\[\]،,:؛.!?؟\-–]+/;
     const beforeWords = input.slice(Math.max(0, start - 60), start).split(SEP).filter(Boolean);
     const afterWords = input.slice(end, end + 60).split(SEP).filter(Boolean);
@@ -126,7 +126,8 @@ function nameContext(input: string, start: number, end: number, neighbours = tru
     if (!neighbours) return false;
     const unknown = (x: string) => PERSIAN_WORD.test(x) && (corpusBucket(x) ?? 0) < 3 && !spoken(x) && !knownish(x);
     const item = (ws: string[]) => (ws[0] === "و" ? ws[1] ?? "" : ws[0] ?? "");
-    if (unknown(item([...beforeWords].reverse())) || unknown(item(afterWords))) return true;
+    // («list»: only the list below; a word that exists nowhere beside another one is no name: «این پلتورم صعیف»)
+    if (neighbours !== "list" && (unknown(item([...beforeWords].reverse())) || unknown(item(afterWords)))) return true;
     // in a list («سپیار، کیش، اکشک، لارک»): two one-word items on either side
     if (!/^\s*،/.test(input.slice(end))) return false;
     const after = input.slice(end, end + 60).replace(/^\s*،/, "").split("،").slice(0, 2);
@@ -246,7 +247,7 @@ export default createPatternRule(() => ({
             check: (m) => {
                 // a stretch or words run together, longer than any word: no guess; and a word of the lexicon is no typo
                 // (1.6.18: both asked first, before the rest, which looks at the whole text for each word)
-                if (m[0].length > MAX_WORD || (spellingReady() && inLexicon(m[0]))) return null;
+                if (m[0].length > MAX_WORD || (spellingReady() && inLexicon(m[0], true))) return null;
                 // the same unknown word twice in a paragraph is a name or a term, not a typo; in the whole text too (1.6.5:
                 // on held-out Wikipedia articles, a word that came back elsewhere in its article was the article's name or
                 // term 17 times in 19: «باباکو»، «گذرداد»، «دردوک»), also with a plural ending («اسکارن» … «اسکارنهایی»)
@@ -281,6 +282,29 @@ export default createPatternRule(() => ({
                 if (homo && !nameContext(m.input, m.index, m.index + m[0].length) && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
                     const to = written(homo) ?? homo;
                     return { message: `«${m[0]}» غلط املایی است و یک حرف هم‌صدا جابه‌جا شده: «${to}»`, replacement: to };
+                }
+                // a word that exists nowhere, one frequent word a typing slip away (1.15.0): red; the correction is made by
+                // «درست‌کن» when the slip is of a sure kind, else offered as a button only
+                const nw = inSpoken || /(?:^|[\s\u200c])ن?می\s+$/.test(m.input.slice(Math.max(0, m.index - 5), m.index)) ? null : nonwordRed(m[0]);
+                if (nw && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
+                    const to = written(nw.to) ?? nw.to;
+                    // a word broken by a space («اصطلا حات»، «جتماعی» after «ا»): the spacing rules, not a typo
+                    const before = m.input.slice(Math.max(0, m.index - 20), m.index).match(/([\p{L}\u200c]+)[ \u200c]$/u)?.[1] ?? "";
+                    const after = m.input.slice(m.index + m[0].length).match(/^[ \u200c]([\p{L}\u200c]+)/u)?.[1] ?? "";
+                    const broken = (before && inLexicon(before + m[0])) || (after && inLexicon(m[0] + after));
+                    if (to !== m[0] && !broken) {
+                        // red, a button; not made by «درست‌کن» until it is measured right every time (1.15.0: right on 35 of 39
+                        // new red cards on blogs, 11 of 17 on Wikipedia, where the rest were names)
+                        if (nw.sure) return { message: `«${m[0]}» در فارسی واژه نیست؛ درستش «${to}» است`, replacement: to, choice: true };
+                        const others = (nw.others ?? []).map((x) => written(x) ?? x);
+                        return { message: `«${m[0]}» در فارسی واژه نیست؛ درستش ${[to, ...others].map((x) => `«${x}»`).join(" یا ")} است`, replacement: to, alternatives: others, choice: true };
+                    }
+                }
+                // one letter changed for another (1.15.0): a guess, yellow, beside no name
+                const guess = inSpoken ? null : nonwordGuess(m[0]);
+                if (guess && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
+                    const to = written(guess) ?? guess;
+                    if (to !== m[0]) return { message: `«${m[0]}» در واژه‌نامه نیست؛ شاید «${to}»`, replacement: to, fix: false };
                 }
                 const r = spellingCheck(m[0], inSpoken);
                 // a word with nothing convincing to offer gets no card (1.6.4: «در واژه‌نامه نیست» alone was

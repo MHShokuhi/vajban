@@ -21,6 +21,10 @@ if (key && existsSync(here("./assets/kahroba.woff2.enc"))) {
     console.warn("FONT_KEY not set: the page falls back to Vazirmatn");
 }
 
+// the engine of the Google Docs add-on (packages/gdocs): dist/gdocs/, loaded by its sidebar; after the font, which its
+// fonts.js carries when the build has it
+await import("../gdocs/build.mjs");
+
 // a new name for app.js on every build, so a cached old script never runs with a new page; the same for the lexicon
 // (1.6.16: served immutable, so a repeat visit never downloads it again)
 const { createHash } = await import("node:crypto");
@@ -106,6 +110,14 @@ writePage("./about.html", "./dist/about.html", {
     description: "واج‌بان چیست، رنگ‌ها یعنی چه، متن شما کجا می‌رود، و منابع و مجوزها.",
     url: "https://vajban.com/about"
 });
+writePage("./privacy.html", "./dist/privacy.html", {
+    description: "حریم خصوصی افزونۀ واج‌بان برای گوگل داکس: متن سند در مرورگر شما بررسی می‌شود و به جایی فرستاده نمی‌شود.",
+    url: "https://vajban.com/privacy"
+});
+writePage("./terms.html", "./dist/terms.html", {
+    description: "شرایط استفاده از واج‌بان و افزونۀ آن برای گوگل داکس.",
+    url: "https://vajban.com/terms"
+});
 // the home-screen app (1.5.2): its name is «واج‌بان», not the page title; icons rendered from
 // «و» in Vazirmatn (OFL) on the site's colours (assets/*.png)
 for (const f of ["apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) copyFileSync(here(`./assets/${f}`), here(`./dist/${f}`));
@@ -147,6 +159,8 @@ writeFileSync(here("./dist/_headers"), `/manifest.webmanifest
   Cache-Control: public, max-age=31536000, immutable
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+/gdocs/*
+  Cache-Control: public, max-age=3600
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

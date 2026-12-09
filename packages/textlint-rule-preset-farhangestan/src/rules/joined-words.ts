@@ -239,6 +239,8 @@ function check(word: string): PatternResult | null {
         if (suffix.startsWith("ا") && isKnown(stem + "ا")) continue;
         // «موجهات»، «وفیات»: Arabic plurals in «-ات», not «موجه» + «ات»
         if (suffix === "ات" && !COMMON_NOUNS.has(stem)) continue;
+        // «نیاید»، «بیایید»: «نی/بی» + «آ» (come) and a verb ending, not «نی» (reed) + «اید» (1.15.0, the owner's screenshot)
+        if (stem.endsWith("ی") && stem.length <= 2) continue;
         if (endsWithSilentHe(stem) || (stem.endsWith("ی") && AFTER_YEH.includes(suffix))) {
             const fixed = stem + ZWNJ + suffix;
             // «لبهام» is «لبه‌ام» or, said, «لب‌هام» (my lips): a common noun before «ها» + «م/ت/ش» (1.6.1)

@@ -62,14 +62,15 @@ function mergeSame(msgs: Msg[], text: string): { primary: Msg[]; extra: Msg[][] 
     // fragment «مجب» («موجب»), made one red card «موجبور». A guess whose edit a certain report also makes stays with it.
     const parts: Msg[][] = [];
     for (const group of groups.values()) {
-        const sure = group.filter(isCertainMsg);
+        // (1.16.0) a choice card («ازازدواج،» → «از ازدواج» or …) is the writer's to make: it never joins a certain fix either
+        const sure = group.filter((m) => isCertainMsg(m) && !isChoice(m));
         if (sure.length === 0) {
             parts.push(group);
             continue;
         }
         const editKey = (m: Msg) => `${m.fix!.range[0]}:${m.fix!.range[1]}:${m.fix!.text}`;
         const sureEdits = new Set(sure.map(editKey));
-        const apart = group.filter((m) => m.fix && !isCertainMsg(m) && !sureEdits.has(editKey(m)));
+        const apart = group.filter((m) => m.fix && (!isCertainMsg(m) || isChoice(m)) && !sureEdits.has(editKey(m)));
         parts.push(group.filter((m) => !apart.includes(m)));
         if (apart.length) parts.push(apart);
     }

@@ -12,9 +12,9 @@
  * (scripts/spelling/).
  */
 import { toJoined } from "../util/to-joined";
-import { createPatternRule, documentText } from "../util/pattern-rule";
-import { START, END, LETTER, ZWNJ } from "../util/persian";
-import { spellingCheck, sureHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, MAX_WORD } from "../util/speller";
+import { createPatternRule, documentText, PatternResult } from "../util/pattern-rule";
+import { START, END, LETTER, ZWNJ, isNonJoining } from "../util/persian";
+import { spellingCheck, sureHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, MAX_WORD } from "../util/speller";
 import { spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
@@ -26,6 +26,7 @@ import hamza from "../dict/hamza.json";
 import arabic from "../dict/arabic.json";
 import multiSpelling from "../dict/multi-spelling.json";
 import { tail1 } from "../util/tail";
+import { gluedWord, brokenWord } from "./glued-words";
 
 /** The book's lists, wrong form → right form: a suggestion is offered in its right form. */
 const LISTED = new Map<string, string>(
@@ -236,6 +237,45 @@ function strange(m: RegExpExecArray): { message: string; kind: "suggestion"; fix
     return { message: `«${w}» در واژه‌نامه نیست و شبیه هیچ واژۀ فارسی‌ای نیست؛ درست نوشته شده؟`, kind: "suggestion", fix: false };
 }
 
+
+const S_BE = "دستور خط، «به»، ص ۳۸";
+const S_PREP = "دستور خط، «حروف اضافۀ ساده و مرکّب»، ص ۶۹";
+const S_RA = "دستور خط، «را»، ص ۳۳";
+const S_OCR = "غلط‌یاب (کلمه‌های چسبیده و شکستۀ متن‌های اسکن‌شده؛ در دستور خط نیامده)";
+const LETTERS = "\\u0621-\\u063A\\u0641-\\u064A\\u0671-\\u06D3\\u06CC\\u06A9\\u06AF\\u067E\\u0686\\u0698";
+/** Pieces that other rules join or space: «می رود»، «کتاب ها»، «بزرگ تر». */
+const AFFIX_BEFORE = new Set(["می", "نمی", "بی", "نا", "هم", "غیر", "پیش", "پس", "فرا", "فرو", "باز", "در", "بر", "ور", "وا"]);
+const AFFIX_AFTER = new Set(["ها", "های", "هایی", "هایم", "هایت", "هایش", "هایمان", "هایتان", "هایشان", "تر", "ترین", "تری", "ای", "ام", "ات", "اش", "اند", "ایم", "اید", "است", "ی", "یی", "گر", "گری", "وار", "واری", "ستان", "مند", "مندی", "گاه", "انه", "دان"]);
+const KASHIDA_ENDINGS = new Set(["ای", "اتون", "تون", "ات", "اش", "ام", "است", "ست", "مون", "شون", "اید", "ایم", "اند", "ند", "ید", "یم", "ها", "های", "هایی", "تر", "ترین", "گر", "گری", "ستان", "گاه", "وار", "انه", "مند", "ایی", "یی"]);
+/** A short ending or piece shown on its own: «وو»، «ستان». */
+const piece = (w: string) => KASHIDA_ENDINGS.has(w) || w.length <= 2 || (corpusBucket(w) ?? -1) < 8;
+const or = (xs: string[]) => xs.map((x) => `«${x}»`).join(" یا ");
+
+/** A preposition or conjunction run into the next word (1.16.0, glued-words.ts): red, a button, not made by «درست‌کن». */
+function glued(m: RegExpExecArray, inSpoken: boolean): PatternResult | null {
+    const w = m[0];
+    const g = gluedWord(w, inSpoken);
+    if (!g) return null;
+    const start = m.index;
+    const end = start + w.length;
+    // a spoken verb in a spoken sentence («بخونی»), a name or a word of another language by what is around it
+    if (inSpoken && spokenInflection(w)) return null;
+    if (nameContext(m.input, start, end, "list") || surelyName(m.input, start, end) || foreignAround(m.input, start, end)) return null;
+    // a part of a compound with the word before: «جست وجوی»، «گفت وگو»
+    const prev = m.input.slice(Math.max(0, start - 25), start).match(/([\p{L}‌]+) $/u)?.[1] ?? "";
+    if (prev && (isKnown(prev + w) || isKnown(prev + ZWNJ + w) || inLexicon(prev + w) || inLexicon(prev + ZWNJ + w))) return null;
+    // a piece of a word broken by a space: the broken-word check («بدرو ازه»)
+    const next = m.input.slice(end).match(/^ ([\p{L}\u200c]+)/u)?.[1] ?? "";
+    if ((next && brokenWord(w, next)) || (prev && brokenWord(prev, w))) return null;
+    // a name glued to «با»، «و»… comes back in its text («باباکو»)
+    if (g.weak && (twice(m.input, w) || recurs(documentText(), w))) return null;
+    const ra = / را$/.test(g.to);
+    const source = ra ? S_RA : g.to.startsWith("به") ? S_BE : S_PREP;
+    if (g.guess) return { message: `«${w}» در واژه‌نامه نیست؛ شاید ${or([g.to, ...g.others])}`, replacement: g.to, alternatives: g.others, fix: false, source };
+    const what = ra ? "«را» کلمۀ جداست" : "حرف اضافه یا ربط کلمۀ جداست";
+    return { message: `«${w}» دو کلمۀ چسبیده است؛ ${what}: ${or([g.to, ...g.others])}`, replacement: g.to, alternatives: g.others, choice: true, source };
+}
+
 const SOURCE = "غلط‌یاب (واژه‌نامۀ ساخته‌شده از ویکی‌پدیای فارسی؛ در دستور خط نیامده)";
 
 export default createPatternRule(() => ({
@@ -247,7 +287,15 @@ export default createPatternRule(() => ({
             check: (m) => {
                 // a stretch or words run together, longer than any word: no guess; and a word of the lexicon is no typo
                 // (1.6.18: both asked first, before the rest, which looks at the whole text for each word)
-                if (m[0].length > MAX_WORD || (spellingReady() && inLexicon(m[0], true))) return null;
+                if (m[0].length > MAX_WORD) return null;
+                if (spellingReady()) {
+                    // a preposition or a conjunction glued to the word (1.16.0): asked before the lexicon, which holds «بمن»
+                    if (!(gozarCorrection(m[0]) || MISSPELLED.has(m[0]) || misspelledHomophone(m[0]) || handledByShortcuts(m[0]))) {
+                        const g = glued(m, spokenAt(registerSegments(m.input), m.index));
+                        if (g) return g;
+                    }
+                    if (inLexicon(m[0], true)) return null;
+                }
                 // the same unknown word twice in a paragraph is a name or a term, not a typo; in the whole text too (1.6.5:
                 // on held-out Wikipedia articles, a word that came back elsewhere in its article was the article's name or
                 // term 17 times in 19: «باباکو»، «گذرداد»، «دردوک»), also with a plural ending («اسکارن» … «اسکارنهایی»)
@@ -335,6 +383,81 @@ export default createPatternRule(() => ({
                     alternatives: s.slice(1),
                     fix: false
                 };
+            }
+        },
+        {
+            // a kashida left over from a dash, glued to the end of a word (1.16.0): «کردـ کدخدا»، «سیرـ»
+            pattern: new RegExp(`(?<![${LETTERS}\\u0640${ZWNJ}])([${LETTERS}${ZWNJ}]{2,})(\\u0640+)(?![${LETTERS}\\u0640\\u064B-\\u0652])`, "g"),
+            check: (m) => {
+                const w = m[1];
+                if (!spellingReady() || foreignAround(m.input, m.index, m.index + w.length)) return null;
+                const after = m.input.slice(m.index + m[0].length);
+                // «میـ خواهد»: a word broken at the end of a line
+                const next = after.match(/^\s+([\p{L}‌]+)/u)?.[1] ?? "";
+                if (/^ن?می$/.test(w)) {
+                    // only a verb follows: «گریخته‌ایم»، «خواهد»؛ never «می —»
+                    if (!next || !(verbForm(next) || inLexicon(w + ZWNJ + next) || isKnown(w + ZWNJ + next) || /^(?:\p{L}+)(?:ه‌ایم|ه‌اید|ه‌اند|ه‌ام|ه‌ای|ه‌است|ه)$/u.test(next))) return null;
+                    const to = w + ZWNJ + next;
+                    return { message: `«${w}ـ ${next}» یک کلمه است که کشیده و فاصله دو تکه‌اش کرده: «${to}»`, replacement: to, end: m[0].length + after.match(/^\s+/)![0].length + next.length, choice: true, source: S_OCR };
+                }
+                if (!(isKnown(w) || inLexicon(w, true) || verbForm(w))) return null;
+                // the book's way to show a piece of a word, a short ending in quotes: «ـ ووـ»، «ـستان» (2 of the 5 quoted
+                // kashidas of all the corpora; «قفلـ» is a word and gets the card)
+                if ((/[«(]\s*ـ?\s*$/.test(m.input.slice(Math.max(0, m.index - 3), m.index)) || /^\s*[»)]/.test(after)) && piece(w)) return null;
+                const space = after.match(new RegExp(`^[^\\S\\n]+(?=[${LETTERS}«(])`))?.[0];
+                return space
+                    ? { message: `کشیده (ـ) به پایان «${w}» چسبیده است؛ اگر خط تیره است: «${w} — …»`, replacement: " — ", alternatives: [" "], start: w.length, end: m[0].length + space.length, choice: true, source: S_OCR }
+                    : { message: `کشیده (ـ) به پایان «${w}» چسبیده است و باید حذف شود`, replacement: "", start: w.length, source: S_OCR };
+            }
+        },
+        {
+            // a kashida left over from a dash, glued to the start of a word (1.16.0): «کرد ـمن»، «بودم.ـاما»
+            // (at the start of a line it is the dialogue dash: punctuation.ts; after a digit, a numbering: «۳ـ»)
+            pattern: new RegExp(`((?<=[${LETTERS}])[^\\S\\n]+|(?<=[.،؛!؟:»(«])[^\\S\\n]*)(\\u0640+)([${LETTERS}${ZWNJ}]+)(?![${LETTERS}\\u0640])`, "g"),
+            check: (m) => {
+                const w = m[3];
+                if (w.length < 2 && !/^(م|ت|ش|و|ی)$/.test(w)) return null;
+                if (!spellingReady() || foreignAround(m.input, m.index, m.index + m[0].length)) return null;
+                if (!(isKnown(w) || inLexicon(w, true) || verbForm(w) || KASHIDA_ENDINGS.has(w) || w.length === 1)) return null;
+                // a piece of a word in the book's way («ـستان»)
+                if ((/^\s*[»)]/.test(m.input.slice(m.index + m[0].length)) || /[«(]\s*$/.test(m.input.slice(Math.max(0, m.index - 2), m.index))) && piece(w)) return null;
+                // an ending marked off by a kashida («رتبه ـم»، «پیشرفت ـتون»): joined to its word
+                // «مزخرف ـو چرت»: the conjunction «و» (spoken «o»): the kashida goes
+                if (w === "و" && m[1]) return { message: "کشیده (ـ) پیش از «و» آمده است و باید حذف شود", replacement: " ", end: m[1].length + m[2].length, source: S_OCR };
+                if (KASHIDA_ENDINGS.has(w) || /^(م|ت|ش|ی|ا)$/.test(w)) {
+                    if (!m[1]) return null;
+                    const before = m.input[m.index - 1];
+                    const glue = isNonJoining(before) ? "" : ZWNJ;
+                    return { message: `کشیده (ـ) پسوند «${w}» را از کلمه جدا کرده است؛ پسوند به کلمه می‌چسبد`, replacement: glue, end: m[1].length + m[2].length, source: S_OCR };
+                }
+                // right after «(» or «»: nothing to dash from, the kashida goes
+                if (!m[1] && /[(«]/.test(m.input[m.index - 1] ?? "")) return { message: `کشیده (ـ) به آغاز «${w}» چسبیده است و باید حذف شود`, replacement: "", end: m[2].length, source: S_OCR };
+                return {
+                    message: `کشیده (ـ) به آغاز «${w}» چسبیده است؛ اگر خط تیره است: «… — ${w}»`,
+                    replacement: " — ",
+                    alternatives: [" "],
+                    end: m[1].length + m[2].length,
+                    choice: true,
+                    source: S_OCR
+                };
+            }
+        },
+        {
+            // a numbering written with a kashida (1.16.0): «۳ـگیاه‌ها»، «۲ـ آتش» → «۳- گیاه‌ها» (the owner's form)
+            pattern: new RegExp(`(?<=[۰-۹0-9])\\u0640+[^\\S\\n]*(?=[${LETTERS}])`, "g"),
+            check: () => (spellingReady() ? { message: "پس از عدد شماره، خط تیره و یک فاصله می‌آید، نه کشیده: «۳- …»", replacement: "- ", source: S_OCR } : null)
+        },
+        {
+            // a word broken in two by a space (1.16.0): «کتا بخانه» → «کتابخانه»
+            pattern: new RegExp(`(?<![${LETTERS}${ZWNJ}\\u0640])([${LETTERS}]{2,})(?= ([${LETTERS}${ZWNJ}]{2,})(?![${LETTERS}${ZWNJ}\\u0640]))`, "g"),
+            check: (m) => {
+                const a = m[1];
+                const b = m[2];
+                if (!spellingReady() || AFFIX_BEFORE.has(a) || AFFIX_AFTER.has(b) || AFFIX_AFTER.has(b.split(ZWNJ)[0])) return null;
+                const to = brokenWord(a, b);
+                if (!to) return null;
+                if (foreignAround(m.input, m.index, m.index + a.length + 1 + b.length) || nameContext(m.input, m.index, m.index + a.length + 1 + b.length, "list")) return null;
+                return { message: `«${a} ${b}» یک کلمه است که فاصله دو تکه‌اش کرده: «${to}»`, replacement: to, end: a.length + 1 + b.length, choice: true, source: S_OCR };
             }
         }
     ]

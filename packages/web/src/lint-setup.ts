@@ -135,6 +135,9 @@ export const AUTO_FIX: Record<string, { only?: RegExp; skip?: RegExp; test?: (m:
     // «بزار» only in a spoken sentence (in a written one: «ابوبکر بزار»، «مسند بزار»، «دشت میزار»، «بزار» for «بازار»), and
     // never a bare «نزار» («زار و نزار»: gaunt)
     "typing-shortcuts": { only: /^شکستۀ «گذاشتن» با «ذ»|^«خوا» در «[^«»]+» با «و»/, test: (m, text) => !/^شکستۀ/.test(m.message) || (spokenAt(registerSegments(text), m.range[0]) && !/^نزار$/.test(text.slice(m.range[0], m.range[1]))) },
+    // 1.16.0 (the owner: «هر سه مورد خودکار اصلاح بشه»): a kashida after a numbering digit («۳ـگیاه» → «۳ — گیاه»)، an
+    // ending cut off by a kashida («رتبه ـم» → «رتبه‌م»)، a kashida with nothing to dash from («قفلـ»، «(ـقلعه)»)
+    spelling: { only: /^پس از عدد شماره، خط تیره|^کشیده \(ـ\) پسوند|^کشیده \(ـ\) پیش از «و»|^کشیده \(ـ\) به (?:پایان|آغاز) «[^«»]+» چسبیده است و باید حذف شود/ },
     punctuation: {
         only: /^در متن فارسی «[،؛؟]»|^پرسش همراه با تعجب: «؟!»|^گیومه‌ها وارونه تایپ شده‌اند|^سه‌نقطه یک نویسه است|^در متن فارسی گیومۀ فارسی|^پیش از نشانه فاصله|^پس از نشانه یک فاصله|^پس از نقطه یک فاصله|^پس از سه‌نقطه یک فاصله|^داخل پرانتز و گیومه|^فاصلۀ اضافه در پایان سطر|^بین دو کلمه یک فاصله|^ویرگول پیش یا پس از نشانۀ دیگر|^خط تیره \(—\) میان دو واژه|^خط تیرۀ آغاز گفت‌وگو/
     }

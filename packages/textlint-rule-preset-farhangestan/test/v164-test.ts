@@ -56,8 +56,7 @@ tester.run("spelling (1.6.4)", spelling, {
     valid: [
         // a name the lexicon has: «توماس» is not «تو ماس»
         "از جمله توماس کرنمر، اسقف اعظم کانتربری، آمد.",
-        // a word the writer joined with a ZWNJ: the book's compound prepositions
-        z("با یکشنبۀ نخل (به‹نشان ورود عیسی) آغاز می‌شود."),
+        // (1.16.0: «به‌نشان» now a yellow guess, «به نشان»: see v1160-test)
         // a name beside a name, after a title or a place word, before its Latin spelling or an Arabic «ال…» word
         "پل شرودر و کارل کیبرگ را ملاقات کرد.",
         "در این دوران با موشا پیژاده آشنا شد.",

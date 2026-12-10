@@ -1057,6 +1057,8 @@ export default createPatternRule<Options>((options) => {
     if (on("spacing")) {
         const glued = (m: RegExpExecArray): PatternResult | null => {
                 const word = m[2];
+                // «۳ـگیاه‌ها»: a numbering, the spelling rule's dash (1.16.0)
+                if (word.startsWith("\u0640")) return null;
                 // suffixes and number compounds the book writes joined (ب-۱۰، ص ۶۵: «۴۷سالگی»):
                 // «۵م»، «۲۰امین»، «۳تایی»، «۵ساله»، «۴۷سالگی»، «۷۵درصدی»، «۵گانه»; one letter: «۱۳۰۰ق»، «۲۰۰۰م».
                 // The compounds are the «numbers» rule's own list: the book wins, never a ping-pong.

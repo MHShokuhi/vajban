@@ -201,7 +201,8 @@ export async function ocrFix(text: string, options?: OcrFixOptions): Promise<Ocr
     want.forEach((s, k) => {
         const sug = s.suggestions[0];
         if (said[k].some((i) => sug.slice(0, i.start) + i.replacements[0] + sug.slice(i.end) === s.text)) rejoined.add(s);
-        if (ownWord[k].length) rejoined.add(s);
+        // (1.16.0: the glued-word card «بدیوار» → «به دیوار» is the same fix, not the rules' own way)
+        if (ownWord[k].some((i) => s.text.slice(0, i.start) + i.replacements[0] + s.text.slice(i.end) !== sug)) rejoined.add(s);
     });
     // from the end, so the offsets before each change stay true
     for (const s of [...suspects].reverse()) {

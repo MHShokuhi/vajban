@@ -13,6 +13,7 @@
  */
 import { isKnown } from "./words";
 import { verbForm } from "../rules/mi-prefix";
+import { gozarCorrection, gozarRight } from "../rules/gozar";
 import lexiconData from "../dict/spelling-lexicon.json";
 import hazmVerbs from "../dict/hazm-verbs.json";
 import multiSpelling from "../dict/multi-spelling.json";
@@ -222,6 +223,9 @@ let pieceMin = 0;
 let strictPieces = false;
 function acceptedSkeleton(w: string, depth: number, piece = false, loose = false): boolean {
     const L = lex() ?? NO_LEX; // the page fetches the lexicon after it opens
+    // unaccounted (1.18.0): two letters left by the affixes count only when they are a word and only one affix was taken
+    // («همم» + «ی» ← «هم» + «م» + «ی» is no «هممی»)
+    if (w.length <= 2 && piece && strictPieces) return depth > 0 && shortPiece(w, L);
     if (w.length <= 2) return loose || !piece || L.size === 0 || shortPiece(w, L);
     if ((pieceMin ? (L.get(w) ?? -1) >= pieceMin : L.has(w)) || (lilakOn && !(piece && strictPieces) && LILAK.has(w)) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
     // infinitives: «انجامیدن» ← «انجامید»
@@ -230,6 +234,9 @@ function acceptedSkeleton(w: string, depth: number, piece = false, loose = false
     for (const p of PREFIXES) {
         if (!w.startsWith(p) || w.length - p.length < 2) continue;
         const rest = w.slice(p.length);
+        // unaccounted (1.18.0, the owner: «هممی» got no card): a prefix and two letters («هم» + «می»، «بی» + «کا») is no
+        // word the lists missed; the real ones («همسر»، «همدم»، «بیکس») are in the lexicon
+        if (strictPieces && rest.length <= 2) continue;
         if (p === "ب" && !loose ? verbAfterB(rest) : acceptedSkeleton(rest, depth - 1, true, loose)) return true;
     }
     for (const s of SUFFIXES) {
@@ -1012,6 +1019,10 @@ export function nonwordRed(raw: string): { to: string; sure: boolean; others?: s
     // a hamza letter (the hamza rules), «ئ» inside a word (mostly a foreign name: «بوئنگ»، «شئر»); a verb with «می»
     // (a spoken form: «میشناسنت») or «تو» run into a word («تومتن»): the verb and run-together checks
     if (/[ءأؤإ]/.test(w) || /ئ./.test(w) || /^ن?می/.test(w) || (w.startsWith("تو") && inLexicon(w.slice(2)))) return null;
+    // a «گذار/گزار» word of the closed list with one more letter of the same shape or sound wrong (1.18.0, the owner:
+    // «سپاشگذارم» ← «سپاسگزارم»): the list's right form, when only one such form is near
+    const gz = gozarNear(w);
+    if (gz) return { to: gz, sure: true };
     const r0 = nonwordFix(raw, 5);
     // two homophones swapped («مثلحت» ← «مصلحت», not «مسلحت»): the likelier word wins over one edit
     const r = r0 && r0.kind === "homophone" ? twoHomophones(w, r0) : r0;
@@ -1035,6 +1046,21 @@ export function nonwordRed(raw: string): { to: string; sure: boolean; others?: s
     // a vowel letter left out: a name spelt another way («فرملی» ← «فرمولی»)
     if (r.kind === "missing" && /[اوی]/.test(missingLetter(w, to))) return null;
     return r.others ? { to: r.to, sure: false, others: r.others } : { to: r.to, sure: true };
+}
+
+/** One letter changed for one of the same shape (other dots) or a sure homophone gives a «گذار/گزار» word the rule corrects. */
+function gozarNear(w: string): string | null {
+    const found = new Set<string>();
+    for (let i = 0; i < w.length; i++) {
+        const g = [...LOOK_ALIKE, ...SURE_SOUND_ALIKE].filter((x) => x.includes(w[i])).join("");
+        for (const c of new Set(g)) {
+            if (c === w[i]) continue;
+            const v = w.slice(0, i) + c + w.slice(i + 1);
+            const to = gozarCorrection(v) ?? gozarRight(v);
+            if (to) found.add(to);
+        }
+    }
+    return found.size === 1 ? [...found][0] : null;
 }
 
 /**

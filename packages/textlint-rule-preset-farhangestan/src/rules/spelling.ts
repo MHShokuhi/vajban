@@ -281,6 +281,9 @@ function glued(m: RegExpExecArray, inSpoken: boolean): PatternResult | null {
     return { message: `«${w}» دو کلمۀ چسبیده است؛ ${what}: ${or([g.to, ...g.others])}`, replacement: g.to, alternatives: g.others, choice: true, source };
 }
 
+/** A spoken word written as another, rarer one (1.18.0): the spoken spelling. */
+const SPOKEN_AS_OTHER = new Map([["ولا", "والا"]]);
+
 const SOURCE = "غلط‌یاب (واژه‌نامۀ ساخته‌شده از ویکی‌پدیای فارسی؛ در دستور خط نیامده)";
 
 export default createPatternRule(() => ({
@@ -299,6 +302,11 @@ export default createPatternRule(() => ({
                         const g = glued(m, spokenAt(registerSegments(m.input), m.index));
                         if (g) return g;
                     }
+                    // a spoken word spelt as another, rarer word (1.18.0, the owner: «ما ولا نداریم؛ شکل درست عامیانه والا»): a guess,
+                    // yellow, not in Arabic («ولا حول ولا قوة») nor «اهل ولا» (devotion)
+                    const sw = SPOKEN_AS_OTHER.get(m[0]);
+                    if (sw && !foreignAround(m.input, m.index, m.index + m[0].length) && !/(?:اهل|ولای|و)\s+$/.test(m.input.slice(Math.max(0, m.index - 8), m.index)) && !/^\s*(?:و|ولا)(?![\p{L}])/u.test(m.input.slice(m.index + m[0].length)))
+                        return { message: `«${m[0]}» در گفتار به معنای «والله» درست «${sw}» است`, replacement: sw, fix: false };
                     if (inLexicon(m[0], true)) return null;
                 }
                 // the same unknown word twice in a paragraph is a name or a term, not a typo; in the whole text too (1.6.5:

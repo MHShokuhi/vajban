@@ -14,7 +14,7 @@
  * کنار گذاشته شده‌اند: جفت‌هایی که هر دو شکلشان به دو معنا درست است («امانت‌گذار/
  * امانت‌گزار»، «سنت‌گذار/ سنت‌گزار»، «وام‌گذار» در معنای امروزیِ وام‌دهنده)، و جدا
  * نوشتۀ جزء اوّل دوحرفی («بر گذار»، «راه را بر گذار … باز کردند»).
- * پسوندهای پیوسته پذیرفته است («خدمتگذاران»، «قانونگزاری‌ها»)، ولی نه «ش»:
+ * پسوندهای پیوسته پذیرفته است («خدمتگذاران»، «قانونگزاری‌ها»، و از ۱.۱۸.۰ «سپاسگذارم»)، ولی نه «ش»:
  * «پایه گزارش» گزارش است.
  */
 import { createPatternRule } from "../util/pattern-rule";
@@ -142,13 +142,28 @@ for (const [pre, wrong, right, src] of ROWS) {
         alternatives.push(escapeRegExp(p) + sep + wrong);
     }
 }
-const SUFFIX = "(ی|ان|انی|ها|های)?";
+// 1.18.0 (the owner: «سپاسگذارم» got no card): the endings of «بودن» too («سپاسگذارم»، «خدمتگذاریم»)
+const ENDINGS = ["ی", "ان", "انی", "ها", "های", "م", "یم", "ید", "ند", "ام", "ایم", "اید", "اند"];
+const SUFFIX = `(${[...ENDINGS].sort((a, b) => b.length - a.length).join("|")})?`;
 const PATTERN = new RegExp(`${START}(${alternatives.sort((a, b) => b.length - a.length).join("|")})${SUFFIX}(?=${ZWNJ}|${END})`, "g");
+
+const RIGHT = new Map<string, string>();
+for (const { right } of ENTRIES.values()) RIGHT.set(squash(right), right);
+/** A right form of the list with an ending («سپاسگزارم»), as the list writes it; or null. */
+export function gozarRight(word: string): string | null {
+    const w = squash(word);
+    for (const suffix of ["", ...ENDINGS]) {
+        if (!w.endsWith(suffix)) continue;
+        const r = RIGHT.get(w.slice(0, w.length - suffix.length));
+        if (r) return r + suffix;
+    }
+    return null;
+}
 
 /** The right form of a word this rule corrects («سپاسگذاران» → «سپاسگزاران»), or null. */
 export function gozarCorrection(word: string): string | null {
     const w = squash(word);
-    for (const suffix of ["", "ی", "ان", "انی", "ها", "های"]) {
+    for (const suffix of ["", ...ENDINGS]) {
         if (!w.endsWith(suffix)) continue;
         const e = ENTRIES.get(w.slice(0, w.length - suffix.length));
         if (e) return e.right + suffix;

@@ -168,6 +168,12 @@ export default createPatternRule<Options>((options) => {
                     // a suffix only after a hamza word («تاثیرات»); other lists match the word alone
                     const suffix = m[2] ?? "";
                     if (suffix && !HAMZA_ENTRIES.has(entry)) return null;
+                    // an Arabic compound name keeps its «ة»: the book's «مشکوة‌الدینی»، «حیوة‌الحیوان» («به همان شکل حفظ می‌شوند»;
+                    // 1.19.0, the Fable audit)
+                    if (!suffix && /ة$/.test(m[1]) && /^[\u200c ]?ال/.test(m.input.slice(m.index + m[0].length))) return null;
+                    // a final «ء» after a consonant takes «ئ» before a pronoun: the book's own table «جزئم، جزئت، جزئش، جزئشان»
+                    // (1.19.0, the Fable audit: «جزئش» was red, «جزءش» offered)
+                    if (/^(ش|شان)$/.test(suffix) && /[^اوی]ء$/.test(entry.to)) return null;
                     const to = entry.to + suffix;
                     // the base plus the suffix can be another word: «رای» + «انه» is «رایانه», «جزئ» + «ی» is «جزئی»
                     if (suffix && isKnown(m[1] + suffix) && !isKnown(to)) return null;

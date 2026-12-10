@@ -55,13 +55,14 @@ describe("1.6.4: the spelling checker", function () {
         for (const t of [
             "از جمله توماس کرنمر، اسقف اعظم کانتربری، آمد.",
             "پل شرودر و کارل کیبرگ را ملاقات کرد.",
-            "واسیلوسکی و ژوکف سعی کردند استالین را قانع کنند.",
             "پروفسور دایان پکنولد اشاره کرده است.",
             "خواهرم و خونوادش در مسافرتی بودند.",
             "مقاومت بوربون در کالابری به سرعت فروپاشید."
         ]) {
             assert.deepStrictEqual((await page(t)).spelling, [], t);
         }
+        // 1.17.0: a name in no list gets the yellow «in no list» card
+        assert.deepStrictEqual((await page("واسیلوسکی و ژوکف سعی کردند استالین را قانع کنند.")).spelling, ["Y ژوکف→"]);
     });
 });
 

@@ -14,7 +14,7 @@
 import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText, PatternResult } from "../util/pattern-rule";
 import { START, END, LETTER, ZWNJ, isNonJoining } from "../util/persian";
-import { spellingCheck, sureHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, MAX_WORD } from "../util/speller";
+import { spellingCheck, sureHomophone, judgedFix, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, MAX_WORD } from "../util/speller";
 import { spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
@@ -220,21 +220,26 @@ export const STRANGE = 24;
  * surprising three letters for a letter model of the lexicon over STRANGE; not an Arabic form («…وا»، a letter of
  * Arabic's own), not a verb with «می» (a spoken form), not beside a name or in a sentence of another language.
  */
-function strange(m: RegExpExecArray): { message: string; kind: "suggestion"; fix: false } | null {
+function strange(m: RegExpExecArray): { message: string; fix: false } | null {
     const w = m[0];
     if (!unaccounted(w) || /[ءأإؤئ]/.test(w) || /وا$|^ن?می/.test(w) || arabicArticle(w)) return null;
     const start = m.index;
     const end = m.index + w.length;
     // a name by what is around it (but not for the unknown words around it: the owner's «کمل الصالرتنر گنم»)
-    if (nameContext(m.input, start, end, false) || surelyName(m.input, start, end) || foreignAround(m.input, start, end)) return null;
+    if (nameContext(m.input, start, end, false) || nameContext(m.input, start, end, "list") || surelyName(m.input, start, end) || foreignAround(m.input, start, end)) return null;
     // a byline («نویسنده : سیدسعیدبهروزجزین»), a word glossed in parentheses («اوشکارش‌دوهتیر (؛ زادهٔ ۱۹۵۰)») or
     // a place («خژچانکا یک روستا در لهستان است»)
     if (/(?:نویسنده|نوشتۀ|نوشته‌ی|توسط|کاربر)\s*:?\s*$/.test(m.input.slice(Math.max(0, start - 20), start))) return null;
     if (/^\s*(?:\(|(?:،\s*)?(?:یک\s+)?(?:روستا|شهر|شهرستان|بخش|دهستان|ایستگاه|منطقه)(?![\p{L}]))/u.test(m.input.slice(end, end + 30))) return null;
     const prevWord = tail1(m.input, start, /\s/, /[\p{L}\u200c]/u).match(/([\p{L}\u200c]+)\s+$/u)?.[1] ?? "";
     if (prevWord && (isKnown(prevWord + w) || isKnown(prevWord + ZWNJ + w))) return null;
-    if (strangeness(w) < STRANGE) return null;
-    return { message: `«${w}» در واژه‌نامه نیست و شبیه هیچ واژۀ فارسی‌ای نیست؛ درست نوشته شده؟`, kind: "suggestion", fix: false };
+    // a piece of a word broken by a space: the broken-word card («اصطلا حات»)
+    const nextWord = m.input.slice(end).match(/^ ([\p{L}\u200c]+)/u)?.[1] ?? "";
+    if ((nextWord && brokenWord(w, nextWord)) || (prevWord && brokenWord(prevWord, w))) return null;
+    // 1.17.0 (the owner: «ماع»، «مکخ»، «چرپند» got no card): every such word gets a yellow card, not only the strange-looking
+    // ones; yellow, not red: in Wikipedia most of them are names and foreign words
+    if (strangeness(w) >= STRANGE) return { message: `«${w}» در هیچ واژه‌نامه‌ای نیست و شبیه هیچ واژۀ فارسی‌ای نیست؛ درست نوشته شده؟`, fix: false };
+    return { message: `«${w}» در هیچ واژه‌نامه‌ای نیست؛ اگر نام یا واژۀ بیگانه نیست، احتمالاً غلط است.`, fix: false };
 }
 
 
@@ -333,6 +338,15 @@ export default createPatternRule(() => ({
                 }
                 // a word that exists nowhere, one frequent word a typing slip away (1.15.0): red; the correction is made by
                 // «درست‌کن» when the slip is of a sure kind, else offered as a button only
+                // a Wikipedia form judged a misspelling, one by one (1.17.0): red, a button; not made by «درست‌کن»
+                const jf = judgedFix(m[0]);
+                const jPrev = m.input.slice(Math.max(0, m.index - 25), m.index).match(/([\p{L}\u200c]+) $/u)?.[1] ?? "";
+                const jNext = m.input.slice(m.index + m[0].length).match(/^ ([\p{L}\u200c]+)/u)?.[1] ?? "";
+                const jBroken = (jNext && brokenWord(m[0], jNext)) || (jPrev && brokenWord(jPrev, m[0]));
+                if (jf && !jBroken && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
+                    const to = written(jf) ?? jf;
+                    if (to !== m[0]) return { message: `«${m[0]}» غلط املایی است؛ درستش «${to}» است`, replacement: to, choice: true };
+                }
                 const nw = inSpoken || /(?:^|[\s\u200c])ن?می\s+$/.test(m.input.slice(Math.max(0, m.index - 5), m.index)) ? null : nonwordRed(m[0]);
                 if (nw && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
                     const to = written(nw.to) ?? nw.to;
@@ -355,27 +369,28 @@ export default createPatternRule(() => ({
                     if (to !== m[0]) return { message: `«${m[0]}» در واژه‌نامه نیست؛ شاید «${to}»`, replacement: to, fix: false };
                 }
                 const r = spellingCheck(m[0], inSpoken);
+                // (1.17.0: wherever a guess is dropped below, a word in no list still gets the yellow card of strange)
                 // a word with nothing convincing to offer gets no card (1.6.4: «در واژه‌نامه نیست» alone was
                 // right on 24 of 135 judged cards, 1 of 86 on Wikipedia: names, loanwords, spoken forms), unless it
                 // looks like no Persian word at all (1.8.0: a blue card, strange)
                 if (!r || "note" in r) return strange(m);
                 const s = [...new Set(r.suggestions.map(written).filter((x): x is string => !!x && x !== m[0]))];
-                if (!s.length) return null;
+                if (!s.length) return strange(m);
                 // «را» after a word only: «موسیقی، راکرهای مرد» is no «را» (1.6.5)
-                if (/^را /.test(s[0]) && !/[\p{L}\u200c]\s+$/u.test(m.input.slice(Math.max(0, m.index - 30), m.index))) return null;
+                if (/^را /.test(s[0]) && !/[\p{L}\u200c]\s+$/u.test(m.input.slice(Math.max(0, m.index - 30), m.index))) return strange(m);
                 // a guess (not a function word run into the next one) beside a name: the word is a name too
-                if (!sure(s[0]) && nameContext(m.input, m.index, m.index + m[0].length)) return null;
+                if (!sure(s[0]) && nameContext(m.input, m.index, m.index + m[0].length)) return strange(m);
                 // even a function word run into a word: not when the word is a name by what is around it (1.6.5:
                 // on held-out Wikipedia «علیرضا وحدی»، «ژان ووترا»، «خط تاجان- مشهد»، ««وخاور»»، «یاباد روستایی …»)
-                if (sure(s[0]) && s[0].includes(" ") && surelyName(m.input, m.index, m.index + m[0].length)) return null;
+                if (sure(s[0]) && s[0].includes(" ") && surelyName(m.input, m.index, m.index + m[0].length)) return strange(m);
                 // a written word of three letters: a name or a term 8 times in 10 on held-out Wikipedia
                 // («فتز»، «پبو»، «پسخ»، «کنب»، «وسو»; 1.6.4)
-                if (!inSpoken && m[0].length <= 3 && !/اً$/.test(s[0])) return null;
+                if (!inSpoken && m[0].length <= 3 && !/اً$/.test(s[0])) return strange(m);
                 // a part of a compound with the word before: «تبارک وتعالی» («تبارک‌وتعالی»)
                 const prevWord = tail1(m.input, m.index, /\s/, /[\p{L}\u200c]/u).match(/([\p{L}\u200c]+)\s+$/u)?.[1] ?? "";
-                if (prevWord && (isKnown(prevWord + m[0]) || isKnown(prevWord + ZWNJ + m[0]))) return null;
+                if (prevWord && (isKnown(prevWord + m[0]) || isKnown(prevWord + ZWNJ + m[0]))) return strange(m);
                 // a written word one letter short of a word at its end: «محرو» (place) → «محروم»، «دوقل» (a game) → «دوقلو»
-                if (!inSpoken && !s[0].includes(" ") && s[0].length === m[0].length + 1 && s[0].startsWith(m[0])) return null;
+                if (!inSpoken && !s[0].includes(" ") && s[0].length === m[0].length + 1 && s[0].startsWith(m[0])) return strange(m);
                 const others = s.slice(1).map((x) => `«${x}»`).join("، ");
                 return {
                     message: `«${m[0]}» در واژه‌نامه نیست؛ شاید «${s[0]}»${others ? ` (یا ${others})` : ""}`,

@@ -10,7 +10,7 @@ import { strangeness } from "../src/util/speller";
 const blue = (text: string, word: string) => ({
     text,
     output: text,
-    errors: [{ message: `«${word}» در واژه‌نامه نیست و شبیه هیچ واژۀ فارسی‌ای نیست؛ درست نوشته شده؟ (غلط‌یاب (واژه‌نامۀ ساخته‌شده از ویکی‌پدیای فارسی؛ در دستور خط نیامده))` }]
+    errors: [{ message: `«${word}» در هیچ واژه‌نامه‌ای نیست و شبیه هیچ واژۀ فارسی‌ای نیست؛ درست نوشته شده؟ (غلط‌یاب (واژه‌نامۀ ساخته‌شده از ویکی‌پدیای فارسی؛ در دستور خط نیامده))` }]
 });
 new TextLintTester().run("spelling: a word like no Persian word (1.8.0)", rule, {
     valid: [
@@ -18,7 +18,7 @@ new TextLintTester().run("spelling: a word like no Persian word (1.8.0)", rule, 
         "شوارتزنگر و ماکیاولی و اسپیلبرگ در پیتزافروشی با فرانسوی‌ها نشستند.",
         "فیلم تازهٔ اسپیلبرگ را دیدیم.",
         // under six letters; the same word twice (a name or a term); beside a name; in Arabic; a verb with «می»
-        "کمل گنم",
+        "کمل کنم",
         "الصالرتنر را دیدم و باز الصالرتنر را دیدم.",
         "آقای الصالرتنر آمد.",
         "قال الصالرتنر فی الکتاب",
@@ -26,7 +26,7 @@ new TextLintTester().run("spelling: a word like no Persian word (1.8.0)", rule, 
         // touching Latin letters or digits
         "الصالرتنرABC و ۱۲الصالرتنر"
     ],
-    invalid: [blue("شاید بهتر است کمل الصالرتنر گنم", "الصالرتنر"), blue("این لقثصفبچژ است.", "لقثصفبچژ")]
+    invalid: [blue("شاید بهتر است کمل الصالرتنر کنم", "الصالرتنر"), blue("این لقثصفبچژ است.", "لقثصفبچژ")]
 });
 
 describe("strangeness (1.8.0)", () => {

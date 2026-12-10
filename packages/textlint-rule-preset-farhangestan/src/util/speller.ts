@@ -67,6 +67,8 @@ let ACCEPT = new Set<string>();
 let ENCYCLOPEDIC = new Set<string>();
 /** First names: words that begin Wikipedia titles of two or three words («کارل»، «یوهان»، «کاترین»; 1.6.4). */
 let NAME_FIRST = new Set<string>();
+/** Wikipedia forms judged misspellings, with their corrections (1.17.0; scripts/spelling/apply-judged.cjs). */
+let JUDGED = new Map<string, string>();
 /** Is `w` a first name (the next word is then a name)? */
 export function nameFirst(w: string): boolean {
     return NAME_FIRST.has(skeleton(normalize(w))) || NAMES.has(w);
@@ -89,7 +91,7 @@ function withLilak<T>(f: () => T): T {
         lilakOn = was;
     }
 }
-export function loadSpellingLexicon(data: { buckets: Record<string, string>; accept?: string; encyclopedic?: string; namefirst?: string; lilak?: string }): void {
+export function loadSpellingLexicon(data: { buckets: Record<string, string>; accept?: string; encyclopedic?: string; namefirst?: string; lilak?: string; judged?: string }): void {
     const m = new Map<string, number>();
     for (const [b, words] of Object.entries(data.buckets)) {
         if (!words) continue;
@@ -101,10 +103,18 @@ export function loadSpellingLexicon(data: { buckets: Record<string, string>; acc
     LILAK = new Set(data.lilak ? data.lilak.split(" ").filter((w) => !LISTED.has(w)) : []);
     ENCYCLOPEDIC = new Set(data.encyclopedic ? data.encyclopedic.split(" ") : []);
     NAME_FIRST = new Set(data.namefirst ? data.namefirst.split(" ") : []);
+    JUDGED = new Map(data.judged ? data.judged.split("|").map((x) => x.split("=") as [string, string]) : []);
+}
+
+/** A form judged a misspelling (1.17.0): its correction ("" when the judge gave none), or null. */
+export function judgedFix(raw: string): string | null {
+    if (!lex()) return null;
+    const w = normalize(raw);
+    return JUDGED.has(w) ? (JUDGED.get(w) ?? "") : null;
 }
 
 function lex(): Map<string, number> | null {
-    if (!LEX && (lexiconData as { buckets?: Record<string, string> }).buckets) loadSpellingLexicon(lexiconData as { buckets: Record<string, string>; accept?: string; encyclopedic?: string; namefirst?: string });
+    if (!LEX && (lexiconData as { buckets?: Record<string, string> }).buckets) loadSpellingLexicon(lexiconData as { buckets: Record<string, string>; accept?: string; encyclopedic?: string; namefirst?: string; judged?: string });
     return LEX;
 }
 
@@ -208,10 +218,12 @@ function verbAfterB(w: string): boolean {
  */
 /** The least bucket a piece needs to count (0: in the lexicon at all); nonwordFix asks for a piece seen ≈ 32 times. */
 let pieceMin = 0;
+/** unaccounted (1.17.0): a piece of a word is no Lilak word («ارکا» + «تر»: Lilak has odd pieces). */
+let strictPieces = false;
 function acceptedSkeleton(w: string, depth: number, piece = false, loose = false): boolean {
     const L = lex() ?? NO_LEX; // the page fetches the lexicon after it opens
     if (w.length <= 2) return loose || !piece || L.size === 0 || shortPiece(w, L);
-    if ((pieceMin ? (L.get(w) ?? -1) >= pieceMin : L.has(w)) || (lilakOn && LILAK.has(w)) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
+    if ((pieceMin ? (L.get(w) ?? -1) >= pieceMin : L.has(w)) || (lilakOn && !(piece && strictPieces) && LILAK.has(w)) || isKnown(w) || verbForm(w) || LISTED.has(w) || isName(w, L)) return true;
     // infinitives: «انجامیدن» ← «انجامید»
     if (w.endsWith("ن") && PAST_STEMS.has(w.slice(0, -1))) return true;
     if (depth === 0) return false;
@@ -224,7 +236,7 @@ function acceptedSkeleton(w: string, depth: number, piece = false, loose = false
         // «د» is a verb's ending: the verb forms are verbForm's («گیرد»، «بیفتد»), not a word + «د» («فتن» + «د»، «وب» + «د»)
         if (!w.endsWith(s) || w.length - s.length < 2 || (s === "د" && !loose)) continue;
         // (nonwordFix: a common ending on a stem of three letters at least; «ذمین» is no «ذم» + «ین»)
-        if (pieceMin && (w.length - s.length < 3 || ["ین", "ان", "ات", "گان", "گی", "ه", "ست", "ند", "ید", "یم"].includes(s))) continue;
+        if (pieceMin && !strictPieces && (w.length - s.length < 3 || ["ین", "ان", "ات", "گان", "گی", "ه", "ست", "ند", "ید", "یم"].includes(s))) continue;
         const stem = w.slice(0, -s.length);
         if (acceptedSkeleton(stem, depth - 1, true, loose)) return true;
         if ((s === "گی" || s === "گان") && acceptedSkeleton(stem + "ه", depth - 1, true, loose)) return true; // «خستگی» ← «خسته»
@@ -487,17 +499,29 @@ function unaccounted1(raw: string): boolean {
     const sk = skeleton(word);
     if (sk.length < MIN_STRANGE || ![...sk].every((c) => ALPHABET.includes(c))) return false;
     if (L.has(sk) || LILAK.has(sk) || isKnown(word) || isKnown(sk) || ACCEPT.has(sk) || NAMES.has(sk) || LISTED.has(sk) || verbForm(sk)) return false;
-    return !accepted(word, true) && !spokenInflection(sk, true) && !wordsRunTogether(sk, L, 2);
+    // 1.17.0: a word + an ending only when the word is seen in Wikipedia 32 times at least («چرپ» + «ند» is no word)
+    pieceMin = 5;
+    strictPieces = true;
+    let ok: boolean;
+    try {
+        ok = accepted(word, true);
+    } finally {
+        pieceMin = 0;
+        strictPieces = false;
+    }
+    return !ok && !spokenInflection(sk, true) && !wordsRunTogether(sk, L, 2);
 }
-export const MIN_STRANGE = 6;
+/** 1.17.0 (the owner: «ماع»، «مکخ» got no card): three letters at least, was six. */
+export const MIN_STRANGE = 3;
 /**
  * Two or three words of the lexicon (seen eight times at least) run together: «گزارشخبرگزاری»، «اسکندرشهر». The checker
  * offers no split of two nouns (1.6.4: names and compounds); the letter model would find their seam strange (1.8.0).
  */
-function wordsRunTogether(w: string, L: Map<string, number>, more: number): boolean {
-    if (w.length >= 2 && (L.get(w) ?? -1) >= 3) return true;
+function wordsRunTogether(w: string, L: Map<string, number>, more: number, min = w.length < 7 ? 7 : 3, len = w.length < 7 ? 3 : 2): boolean {
+    // (1.17.0: a short word only of pieces of three letters seen 128 times at least: «ارک» + «اتر» is no «ارکاتر»)
+    if (w.length >= len && (L.get(w) ?? -1) >= min) return true;
     if (more === 0) return false;
-    for (let i = 2; i <= w.length - 2; i++) if ((L.get(w.slice(0, i)) ?? -1) >= 3 && wordsRunTogether(w.slice(i), L, more - 1)) return true;
+    for (let i = len; i <= w.length - len; i++) if ((L.get(w.slice(0, i)) ?? -1) >= min && wordsRunTogether(w.slice(i), L, more - 1, min, len)) return true;
     return false;
 }
 

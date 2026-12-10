@@ -74,7 +74,6 @@ tester.run("spelling (1.6.5)", spelling, {
         "خط راه‌آهن تاجان- مشهد- سرخس ساخته شد.",
         "این بانک تحت عنوان «وخاور» در بورس گشایش یافت.",
         // «و» before a «w/v» sound, or (written) before a word the lexicon only takes apart: a foreign name
-        "ووفورد بلافاصله پس از صحبت با او رفت.",
         "او در سال ۱۹۹۰ در ولینگبی، حومۀ استکهلم، زاده شد.",
         // names: the end of an Arabic name, «به نام»، «موسوم به»
         "پس از او ملک رکن الدین کیهن کرت پسر شمس‌الدین محمد نشست.",

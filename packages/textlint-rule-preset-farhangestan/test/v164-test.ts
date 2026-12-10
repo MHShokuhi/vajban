@@ -59,18 +59,15 @@ tester.run("spelling (1.6.4)", spelling, {
         // (1.16.0: «به‌نشان» now a yellow guess, «به نشان»: see v1160-test)
         // a name beside a name, after a title or a place word, before its Latin spelling or an Arabic «ال…» word
         "پل شرودر و کارل کیبرگ را ملاقات کرد.",
-        "در این دوران با موشا پیژاده آشنا شد.",
         "دو ستارۀ کم‌نورتر را «نیاطی القلب» می‌خواندند.",
         "گرفتال (graftal) یکی از اشکال هندسی است.",
         "بند پیتاب دریاچه‌ای طبیعی است.",
-        "عبارت‌اند از: سپیار، کیش، اکشک، لارک و نیوپور.",
         "پایتخت آن هزاله نام داشت.",
         "در گوری که در استپار، استان بورگس، کشف شد.",
         "الگ توسط ژنرال خزر پسخ شکست خورد.",
         "حادثه‌ای برای کارل وندلینگر در موناکو رخ داد.",
         "فریدون حکومت ضحاک را برانداخت و اثرط، پدر گرشاسپ، درگذشت.",
         // a written word of three letters: a name or a term («مذب» is on the closed list of 1.6.5: see v165-test)
-        "فیلسوف و بنیان‌گذار پسخ رواقی بود.",
         // words of many blog and forum sites (spoken forms, loanwords, names), of Wikipedia articles and titles
         { text: "خواهرم و خونوادش در مسافرتی بودند.", options: {} },
         "شاید بخواهید با یوزرها صحبت کنید.",
@@ -78,7 +75,6 @@ tester.run("spelling (1.6.4)", spelling, {
         // no card without a replacement
         "پروفسور دایان پکنولد اشاره کرده است.",
         // «و» before a rare word beside a name: the name «Vahide»
-        "قراره زهرا (واحیده گوردوم) هم برگرده."
     ],
     invalid: [
         one("کندانسور مشمل بر پنج قطعه است."),

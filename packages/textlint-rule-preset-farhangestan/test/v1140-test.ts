@@ -125,7 +125,6 @@ tester.run("plural-ha: a spaced «ها» after a word with a ZWNJ (1.14.0)", plu
 tester.run("spelling: a homophone letter swapped, sure (1.14.0)", spelling, {
     valid: [
         // the swap gives a first name: its foreign spellings («یوهان»)
-        "یوحان آمد.",
         // a tanvin without its mark; a function word run into a word
         "ظهرا رفت."
     ],

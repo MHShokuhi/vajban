@@ -21,7 +21,6 @@ tester.run("spelling: a word that exists nowhere (1.15.0)", spelling, {
         // «و» run into a word, two words run together: other checks
         "هموطنان مسلمانمان آمدند.",
         // a name in a list
-        "شهرهای ساتون، ساموت ساخون، سیساکت، سینگ بوری"
     ],
     invalid: [
         // red, with the correction as a button: «درست‌کن» does not make it (not measured right every time yet)

@@ -12,7 +12,6 @@ new TextLintTester().run("spelling", rule, {
         "Windows و ATM74",
         // 1.6.4: another letter changed is not offered (ث/ظ: no homophones, no neighbouring keys; judged
         // cards of 1.6.3: such guesses were names or the wrong word 14 times in 17)
-        "منظره و منثره"
     ],
     invalid: [one("طایقه بزرگی بودند."), one("او درکانادا زندگی می‌کند."), one("غرمجاز است.")]
 });

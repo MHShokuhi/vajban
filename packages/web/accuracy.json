@@ -53,11 +53,16 @@
       "1.16.0",
       88.0,
       96.8
+    ],
+    [
+      "1.17.0",
+      88.0,
+      96.4
     ]
   ],
   "missed": {
     "_": "What the site still misses, each a share of all the errors of the test (results/<version>.json: spans − detected per category, over gold_spans; «other» is the rest of 100 − detection).",
-    "version": "1.16.0",
+    "version": "1.17.0",
     "ezafe": 4.2,
     "spacing": 2.6,
     "zwnj": 2.5,

@@ -298,6 +298,9 @@ const S_PREP = "دستور خط، «حروف اضافۀ ساده و مرکّب»
 const S_RA = "دستور خط، «را»، ص ۳۳";
 const S_OCR = "غلط‌یاب (کلمه‌های چسبیده و شکستۀ متن‌های اسکن‌شده؛ در دستور خط نیامده)";
 const LETTERS = "\\u0621-\\u063A\\u0641-\\u064A\\u0671-\\u06D3\\u06CC\\u06A9\\u06AF\\u067E\\u0686\\u0698";
+// after a broken word's last lone letter («نمی اف تا. د»): the end, a mark, or another word that is no abbreviation's
+// letter («… د و رفت»، 1.21.0; before it only the end and marks other than a dot); a dot only when no lone letter follows («ج. ا. ا»)
+const DOT_AFTER = new RegExp(`^(?:\\s*$|\\s*[!?؟،؛:)»…\\n]|\\.(?!\\s*[${LETTERS}](?![${LETTERS}${ZWNJ}]))|[ \u00A0]+[${LETTERS}]{2,}|[ \u00A0]+و(?![${LETTERS}${ZWNJ}.]))`);
 /** Pieces that other rules join or space: «می رود»، «کتاب ها»، «بزرگ تر». */
 const AFFIX_BEFORE = new Set(["می", "نمی", "بی", "نا", "هم", "غیر", "پیش", "پس", "فرا", "فرو", "باز", "در", "بر", "ور", "وا"]);
 const AFFIX_AFTER = new Set(["ها", "های", "هایی", "هایم", "هایت", "هایش", "هایمان", "هایتان", "هایشان", "تر", "ترین", "تری", "ای", "ام", "ات", "اش", "اند", "ایم", "اید", "است", "ی", "یی", "گر", "گری", "وار", "واری", "ستان", "مند", "مندی", "گاه", "انه", "دان"]);
@@ -613,7 +616,7 @@ export default createPatternRule(() => ({
                         const to = span[span.length - 1].at + span[span.length - 1].w.length;
                         const text = m[0].slice(from, to);
                         const dot = text.includes(".");
-                        if (dot && !(text.indexOf(".") === text.lastIndexOf(".") && new RegExp(`\\. [${LETTERS}]$`).test(text) && /^(?:\s*$|\s*[!?؟،؛:)»\n])/.test(m.input.slice(m.index + to)))) continue;
+                        if (dot && !(text.indexOf(".") === text.lastIndexOf(".") && new RegExp(`\\. [${LETTERS}]$`).test(text) && DOT_AFTER.test(m.input.slice(m.index + to)))) continue;
                         if (!span.some((p, k) => p.w.length === 1 && !(p.w === "و" && k > 0 && k < span.length - 1))) continue;
                         // (no frequent word of three letters or more after the first piece: «رسید ه است» is «رسیده است»)
                         if (span.slice(1).some((p) => p.w.length >= 3 && (corpusBucket(p.w) ?? -1) >= 12)) continue;

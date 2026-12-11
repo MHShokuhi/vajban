@@ -1179,7 +1179,8 @@ export function frequentNeighbour(raw: string, minBucket = 11): string | null {
         const b = L.get(c) ?? -1;
         const kind = editKind(w, k);
         // (a homophone: from 128 times; a vowel letter left out, not «ه»: «بمن» is «به من», not «بهمن»)
-        const ok = kind === "homophone" ? b >= Math.min(minBucket, 7) : kind === "missing" ? /[اوی]/.test(diffLetter(w, k, 1)) : kind === "near" && LOOK_ALIKE.some((g) => g.includes(diffLetter(w, k, 0)) && g.includes(diffLetter(w, k, 1)));
+        // (1.21.0: also a letter typed twice inside, «متغییر» ← «متغیر»; not the last one: «منن» is «متن» more than «من»)
+        const ok = kind === "homophone" ? b >= Math.min(minBucket, 7) : kind === "missing" ? /[اوی]/.test(diffLetter(w, k, 1)) : (kind === "double" && c !== w.slice(0, -1)) || (kind === "near" && LOOK_ALIKE.some((g) => g.includes(diffLetter(w, k, 0)) && g.includes(diffLetter(w, k, 1))));
         if (!ok || (kind !== "homophone" && b < minBucket) || !(isKnown(c) || LILAK.has(c)) || ENCYCLOPEDIC.has(c)) return;
         if (!best || b > best[1]) best = [c, b];
     };
@@ -1203,7 +1204,11 @@ export function weakNearFrequent(raw: string): string | null {
         const word = normalize(raw);
         const w = skeleton(word);
         if (w.length < 3 || ![...w].every((c) => ALPHABET.includes(c)) || /[ءأؤإئ]/.test(w)) return null;
-        if (isKnown(word) || isKnown(w) || LILAK.has(w) || ACCEPT.has(w) || BANK.has(w) || NAMES.has(w) || LISTED.has(w) || INFORMAL.has(w) || verbForm(w)) return null;
+        if (isKnown(word) || isKnown(w) || LILAK.has(w) || BANK.has(w) || NAMES.has(w) || LISTED.has(w) || INFORMAL.has(w) || verbForm(w)) return null;
+        // a word of the blogs list that Wikipedia does not have (not three times) is no shield when it is not said so
+        // either (1.21.0: «متغییر»، «پبشنهاد»، «تیدیل» are in ten blogs; of 340 such words beside a frequent word nearly all
+        // are typos)
+        if (ACCEPT.has(w) && (L.has(w) || spokenInflection(w, true))) return null;
         const b = L.get(w) ?? -1;
         if (b > 2) return null;
         const fn = frequentNeighbour(raw, 11);

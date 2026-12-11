@@ -14,9 +14,6 @@
     "cross-spawn": "^7.1.1",
     "serialize-javascript": "^7.1.5",
     "glob": "^14.0.6",
-    "@babel/cli": {
-      "glob": "^7.2.3"
-    },
     "mocha": {
       "minimatch": "^11.0.12"
     }

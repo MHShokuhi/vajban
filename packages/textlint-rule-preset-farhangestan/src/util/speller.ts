@@ -224,7 +224,10 @@ function verbAfterB(w: string): boolean {
 let pieceMin = 0;
 /** unaccounted (1.17.0): a piece of a word is no Lilak word («ارکا» + «تر»: Lilak has odd pieces). */
 let strictPieces = false;
-function acceptedSkeleton(w: string, depth: number, piece = false, loose = false): boolean {
+/** weakNearFrequent (1.19.1): no «ه» after a pronoun ending, which only speech has («نمو» + «ت» + «ه» is no written word). */
+let writtenOnly = false;
+const PRONOUN_ENDINGS = new Set(["م", "ت", "ش", "مان", "تان", "شان", "ام", "ات", "اش"]);
+function acceptedSkeleton(w: string, depth: number, piece = false, loose = false, outer = ""): boolean {
     const L = lex() ?? NO_LEX; // the page fetches the lexicon after it opens
     // unaccounted (1.18.0): two letters left by the affixes count only when they are a word and only one affix was taken
     // («همم» + «ی» ← «هم» + «م» + «ی» is no «هممی»)
@@ -240,16 +243,18 @@ function acceptedSkeleton(w: string, depth: number, piece = false, loose = false
         // unaccounted (1.18.0, the owner: «هممی» got no card): a prefix and two letters («هم» + «می»، «بی» + «کا») is no
         // word the lists missed; the real ones («همسر»، «همدم»، «بیکس») are in the lexicon
         if (strictPieces && rest.length <= 2) continue;
-        if (p === "ب" && !loose ? verbAfterB(rest) : acceptedSkeleton(rest, depth - 1, true, loose)) return true;
+        // (weakNearFrequent: «ن» of the negative before a verb only, as «ب»: «ن» + «موته» is no word)
+        if ((p === "ب" && !loose) || (p === "ن" && writtenOnly) ? verbAfterB(rest) : acceptedSkeleton(rest, depth - 1, true, loose)) return true;
     }
     for (const s of SUFFIXES) {
         // «د» is a verb's ending: the verb forms are verbForm's («گیرد»، «بیفتد»), not a word + «د» («فتن» + «د»، «وب» + «د»)
         if (!w.endsWith(s) || w.length - s.length < 2 || (s === "د" && !loose)) continue;
         // (nonwordFix: a common ending on a stem of three letters at least; «ذمین» is no «ذم» + «ین»)
         if (pieceMin && !strictPieces && (w.length - s.length < 3 || ["ین", "ان", "ات", "گان", "گی", "ه", "ست", "ند", "ید", "یم"].includes(s))) continue;
+        if (writtenOnly && outer === "ه" && PRONOUN_ENDINGS.has(s)) continue;
         const stem = w.slice(0, -s.length);
-        if (acceptedSkeleton(stem, depth - 1, true, loose)) return true;
-        if ((s === "گی" || s === "گان") && acceptedSkeleton(stem + "ه", depth - 1, true, loose)) return true; // «خستگی» ← «خسته»
+        if (acceptedSkeleton(stem, depth - 1, true, loose, s)) return true;
+        if ((s === "گی" || s === "گان") && acceptedSkeleton(stem + "ه", depth - 1, true, loose, s)) return true; // «خستگی» ← «خسته»
     }
     return false;
 }
@@ -457,6 +462,7 @@ function verbish(x: string): boolean {
 const SPOKEN_ENDINGS = ["هامونو", "هاتونو", "هاشونو", "مونو", "تونو", "شونو", "هامون", "هاتون", "هاشون", "هارو", "ارو", "مون", "تون", "شون", "مو", "تو", "شو", "رو", "اس", "و", "ا", "ای", "ام", "ات", "اش", "م", "ت", "ش", "ه", "ن", "ین", "یم", "ی", "س"];
 const OUTER = new Set(["و", "رو", "ا", "ه", "تون", "شون", "مون", "م", "ت", "ش", "ای", "مو", "تو", "شو", "مونو", "تونو", "شونو", "اس", "س"]);
 const INNER = new Set(["م", "ت", "ش", "ا", "مون", "تون", "شون"]);
+const AFTER_PRONOUN = new Set(["و", "رو", "ه", "اس", "س"]);
 /** «نندازی»، «بفهمن»، «نمیذاشت»: a verb prefix, a stem as said, an ending. */
 // a person's ending, then an object pronoun as said (1.19.0: every pair, not a few: «میذاریمشون»، «میچرخوننش»)
 const VERB_ENDINGS = [...new Set(["", "م", "ی", "ه", "یم", "ین", "ید", "ن", "ند", "ت"].flatMap((p) => ["", "م", "ت", "ش", "مون", "تون", "شون"].map((o) => p + o)))];
@@ -477,7 +483,8 @@ export function spokenInflection(w: string, loose = false, depth = 2): boolean {
         if (stem.length < 3) continue;
         if (ok(stem)) return true;
         // two endings: a pronoun or the plural, then «و/رو/ا/ه» («گوشیمو»، «چشاتون»، «بازیکناشون»)
-        if (depth > 1 && OUTER.has(e) && SPOKEN_ENDINGS.some((e2) => INNER.has(e2) && stem.endsWith(e2) && stem.length - e2.length >= 2 && ok(stem.slice(0, -e2.length)))) return true;
+        // (1.19.1, the owner: «گازیتا» was «گازی» + «ت» + «ا»: after a pronoun only «و/رو/ه/اس» come, «کتابمو»، «کتابشه»)
+        if (depth > 1 && OUTER.has(e) && SPOKEN_ENDINGS.some((e2) => INNER.has(e2) && (e2 === "ا" || AFTER_PRONOUN.has(e)) && stem.endsWith(e2) && stem.length - e2.length >= 2 && ok(stem.slice(0, -e2.length)))) return true;
     }
     // a verb, also with the spoken «را» or the «ها» of emphasis after it («گفتینو»، «میسازنا»; 1.6.1)
     const verbAt = (x: string) => {
@@ -599,11 +606,14 @@ export const MIN_STRANGE = 3;
  * Two or three words of the lexicon (seen eight times at least) run together: «گزارشخبرگزاری»، «اسکندرشهر». The checker
  * offers no split of two nouns (1.6.4: names and compounds); the letter model would find their seam strange (1.8.0).
  */
-function wordsRunTogether(w: string, L: Map<string, number>, more: number, min = w.length < 7 ? 7 : 3, len = w.length < 7 ? 3 : 2): boolean {
+function wordsRunTogether(w: string, L: Map<string, number>, more: number, min = 7, len = w.length < 7 ? 3 : 2): boolean {
     // (1.17.0: a short word only of pieces of three letters seen 128 times at least: «ارک» + «اتر» is no «ارکاتر»)
-    if (w.length >= len && (L.get(w) ?? -1) >= min) return true;
+    // (1.19.1, the owner: «باذکنمک»، «پیژاتنی»، «گارکران» got no card: a long word was any pieces seen 8 times, «باذ» + «کن» +
+    // «مک»، «گا» + «رک» + «ران»; now every piece is seen 128 times at least, and a piece of two letters 2,000 times: «در»، «هم»)
+    const piece = (x: string) => x.length >= len && (L.get(x) ?? -1) >= (x.length === 2 ? PAIR_BUCKET : min);
+    if (piece(w)) return true;
     if (more === 0) return false;
-    for (let i = len; i <= w.length - len; i++) if ((L.get(w.slice(0, i)) ?? -1) >= min && wordsRunTogether(w.slice(i), L, more - 1, min, len)) return true;
+    for (let i = len; i <= w.length - len; i++) if (piece(w.slice(0, i)) && wordsRunTogether(w.slice(i), L, more - 1, min, len)) return true;
     return false;
 }
 
@@ -1178,6 +1188,43 @@ export function frequentNeighbour(raw: string, minBucket = 11): string | null {
         for (let i = c.indexOf("ا"); i >= 0; i = c.indexOf("ا", i + 1)) consider(c.slice(0, i) + "أ" + c.slice(i + 1), c);
     }
     return best ? best[0] : null;
+}
+/**
+ * A word only weakly accounted for, one sure slip from a frequent word (1.19.1, the owner: «منن نموته برجورد» got no card,
+ * though «متن»، «نمونه»، «برخورد» are one look-alike or homophone letter away): seen in Wikipedia under 8 times or never,
+ * in no dictionary, list or spoken bank, and no frequent word with endings; the neighbour a dictionary word seen 2,000 times
+ * at least and 512 times as often. Before, a rare Wikipedia form («منن»), a rare piece with an ending («بر» + «جورد») or a
+ * spoken reading («نمو» + «ته») let the word off with no card. The neighbour, or null.
+ */
+export function weakNearFrequent(raw: string): string | null {
+    return withLilak(() => {
+        const L = lex();
+        if (!L || L.size === 0 || raw.length > MAX_WORD || raw.includes(ZWNJ)) return null;
+        const word = normalize(raw);
+        const w = skeleton(word);
+        if (w.length < 3 || ![...w].every((c) => ALPHABET.includes(c)) || /[ءأؤإئ]/.test(w)) return null;
+        if (isKnown(word) || isKnown(w) || LILAK.has(w) || ACCEPT.has(w) || BANK.has(w) || NAMES.has(w) || LISTED.has(w) || INFORMAL.has(w) || verbForm(w)) return null;
+        const b = L.get(w) ?? -1;
+        if (b > 2) return null;
+        const fn = frequentNeighbour(raw, 11);
+        const fb = fn ? (L.get(fn) ?? -1) : -1;
+        if (!fn || fb < b + 9) return null;
+        // a word with endings counts when its pieces are within 16 times as common as the neighbour («کتابش»), not a rare
+        // piece beside a frequent word («نمو» + «ت» + «ه» beside «نمونه»)
+        // (a word of the dictionaries with an ending is a word however rare: «مدبران» beside «مدیران»)
+        pieceMin = Math.max(5, fb - 4);
+        strictPieces = true;
+        writtenOnly = true;
+        let strong: boolean;
+        try {
+            strong = accepted(word);
+        } finally {
+            pieceMin = 0;
+            strictPieces = false;
+            writtenOnly = false;
+        }
+        return strong ? null : fn;
+    });
 }
 /** The letter where `a` and `b` first differ: of `a` (0) or of `b` (1). */
 function diffLetter(a: string, b: string, which: 0 | 1): string {

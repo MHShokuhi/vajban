@@ -149,7 +149,24 @@ function nameContext(input: string, start: number, end: number, neighbours: bool
     if (!/^\s*،/.test(input.slice(end))) return false;
     const after = input.slice(end, end + 60).replace(/^\s*،/, "").split("،").slice(0, 2);
     const before = input.slice(Math.max(0, start - 60), start).split("،").slice(-3, -1);
-    return [...after, ...before].map((x) => x.trim()).some((x) => !/\s/.test(x) && unknown(x));
+    return [...after, ...before].map((x) => x.trim()).some((x) => !/\s/.test(x) && unknown(x) && !judgedFix(x));
+}
+
+/**
+ * The text as a form judged a misspelling is looked at (1.28.0; the owner pasted «۷۷ غلط مثل «اپدیت»، «مروگر» و «ببنید»» and
+ * got no card): the quotes and parentheses around one word are taken off, so that they alone are no sign of a name, and
+ * the signs beside them («پسرش «هوملز» نام داشت») are read as without them. The word's own place moves with them.
+ */
+function unwrapped(input: string, start: number, end: number): [string, number, number] {
+    const bare = (s: string) => s.replace(/([«"])\s*([\p{L}\p{M}\u200c]+)\s*([»"])/gu, "$2");
+    let before = input.slice(Math.max(0, start - 120), start);
+    let after = input.slice(end, end + 120);
+    for (let m; (m = before.match(/[«"(]\s*$/)) && /^\s*[»")]/.test(after); ) {
+        before = before.slice(0, m.index);
+        after = after.replace(/^\s*[»")]/, "");
+    }
+    before = bare(before);
+    return [before + input.slice(start, end) + bare(after), before.length, before.length + end - start];
 }
 
 /**
@@ -468,7 +485,8 @@ export default createPatternRule(() => ({
                     // (or the second part of a compound split by a space: «جست وجوی» is the spaced-compounds rule's, not «وجوی» ←
                     // «جست‌وجوی»; 1.19.0)
                     const jBroken = (jNext && brokenWord(m[0], jNext)) || (jPrev && brokenWord(jPrev, m[0])) || (jPrev && (isKnown(jPrev + ZWNJ + m[0]) || inLexicon(jPrev + m[0]) || jf?.replace(/\u200c/g, "") === jPrev + m[0]));
-                    if (jf && !jBroken && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
+                    const alone = jf ? unwrapped(m.input, m.index, m.index + m[0].length) : null;
+                    if (jf && alone && !jBroken && !nameContext(...alone, "list") && !surelyName(...alone) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
                         const to = written(jf) ?? jf;
                         if (to !== m[0]) return { message: `«${m[0]}» غلط املایی است؛ درستش «${to}» است`, replacement: to, choice: true };
                     }

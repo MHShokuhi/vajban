@@ -32,6 +32,7 @@ const appBytes = readFileSync(here("./dist/app.js"));
 const lexBytes = readFileSync(here("./dist/spelling-lexicon.json"));
 const hash = createHash("sha256").update(appBytes).digest("hex").slice(0, 10);
 const lexHash = createHash("sha256").update(lexBytes).digest("hex").slice(0, 10);
+const kasraHash = createHash("sha256").update(readFileSync(here("./dist/kasra.json"))).digest("hex").slice(0, 10);
 // 1.25.5: app.js in parts of 250,000 letters (≈400 KB raw, ≈100 KB over the wire), app/<hash>-<n>.js, served immutable: one
 // long download that stalls or is cut (seen from Iran) only costs the part it was on. Cut between letters, never inside
 // one (a UTF-16 pair stays whole), so every part is valid UTF-8 and the parts joined are app.js byte for byte.
@@ -94,7 +95,7 @@ function writePage(src, out, { description, url }) {
         page = page.replace("var cfg = window.vajbanParts;", `var cfg = ${cfg};`);
         if (!page.includes(`var cfg = ${cfg};`)) throw new Error("index.html: the loader's parts were not found");
         // the lexicon's versioned name, for app.ts
-        page = page.replace("window.vajbanLoad = { done: false }", `window.vajbanLoad = { done: false, lex: "spelling-lexicon.json?v=${lexHash}" }`);
+        page = page.replace("window.vajbanLoad = { done: false }", `window.vajbanLoad = { done: false, lex: "spelling-lexicon.json?v=${lexHash}", kasra: "kasra.json?v=${kasraHash}" }`);
         if (!page.includes(`spelling-lexicon.json?v=${lexHash}`)) throw new Error("index.html: the loader was not found");
     }
     if (/\{\{[A-Z_]+\}\}/.test(page)) throw new Error(`${src}: a placeholder was left: ${page.match(/\{\{[A-Z_]+\}\}/)[0]}`);
@@ -188,6 +189,8 @@ writeFileSync(here("./dist/_headers"), `/manifest.webmanifest
 /app/*
   Cache-Control: public, max-age=31536000, immutable
 /spelling-lexicon.json
+  Cache-Control: public, max-age=31536000, immutable
+/kasra.json
   Cache-Control: public, max-age=31536000, immutable
 /kahroba.woff2
   Cache-Control: public, max-age=31536000, immutable

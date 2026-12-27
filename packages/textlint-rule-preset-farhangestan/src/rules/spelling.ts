@@ -13,9 +13,10 @@
  */
 import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText, PatternResult } from "../util/pattern-rule";
+import { kasraScores } from "../util/kasra";
 import { START, END, LETTER, ZWNJ, isNonJoining } from "../util/persian";
 import { spellingCheck, frequentNeighbour, gluedPair, isClosedWord, knownSplit, sureHomophone, judgedFix, judgedRight, miHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, weakNearFrequent, MAX_WORD } from "../util/speller";
-import { notSpoken, spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
+import { notSpoken, spoken, knownish, registerSegments, spokenAt, writtenForm } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
 import { handledByShortcuts } from "./typing-shortcuts";
@@ -414,6 +415,64 @@ function heEzafe(m: RegExpExecArray): PatternResult | null {
     return { message: `اگر «ه» کسرۀ اضافه است، با «ه» نوشته نمی‌شود: «${x} ${next}» (یا با کسره «${x}\u0650 ${next}»)`, replacement: x, alternatives: [x + "\u0650"], end: x.length + 1, fix: false, source: S_EZAFE };
 }
 
+/** Words that are words with «ه» too («مثله»، «سره»، «کناره»), much more often the ezafe of these: asked, with a surer score. */
+const ALSO_WITH_HE = new Set("مثل مال سر کار پیش پشت کنار روی زیر".split(" "));
+/** People: «دختره، پسره» is «the girl» in speech («دختره پی ام داد»): a surer score too. */
+const PERSON = new Set("دختر پسر زن مرد خانم خانوم آقا یارو دکتر معلم بچه".split(" "));
+/** The score from which on the card is given, on held-out blogs (1.30.0): 40–100 right 6 in 7, over 100 nearly always. */
+const KASRA_CARD = 40;
+const KASRA_SURE = 100;
+/**
+ * Words whose «ه» is their own and that no dictionary of ours has, seen among the 2,819 cards of 34 million words of blogs (right in 97 of 100 on 13 million others):
+ * names («الویه»، «پارسه»), Arabic and technical words («ثلثه»، «پیشرانه»), spoken ones («یه دونه»، «نزدیکه یه ماه»).
+ */
+const OWN_HE = new Set(
+    ("اخ الوی الحسن کیک محال حیف نزدیک عروسی آفرودیت اثاث اجل ازبکی اشراقی امراء امد اد تا با باخت بای بد بروخ بزرگ بنام پرتاب ثلث حدیث جزی خرید خشک خودی " +
+        "داوودی دون رایگان سربار ستاد سلفی شرح شفیع شفیق شهید غیاثی فطری قرمز ماب معلم من مومن نادی نان نزد نصیب هرس همون هیمن وجد وس واگ ون وقتش " +
+        "یادم پارس پلیس پیشران چارچوب چام کالیبر گرن گرگین").split(" ")
+);
+/** A number before the word, not «یه» and «چند», makes it an adjective: «گیربکس ۶ سرعته دستی»، «دو پیازه گوشت». */
+const NUMBER_BEFORE = /(?:[0-9۰-۹٠-٩]|(?<![\p{L}\u200c])(?:تک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|صد))[\s\u200c]*$/u;
+const NUMBER_INSIDE = /^(?:تک|دو|سه|چهار|پنج|شش|هفت|هشت|ده|صد)(.{4,})$/;
+/** May «Xه» be a word made with the ending «ه/انه», or a verb: «دولایه»، «کاربرانه»، «نشناخته»، «میخواسته»؟ */
+function ownHe(x: string): boolean {
+    if (OWN_HE.has(x) || /^می../.test(x)) return true;
+    const n = NUMBER_INSIDE.exec(x);
+    if (x === "دولای" || (n && isKnown(n[1]))) return true;
+    if (x.length >= 5 && !/^(?:دوران|باران|تهران|زندان|دندان|میدان|جریان|درمان|فرمان|پیمان|سامان|پایان|انسان|عنوان)$/.test(x) && x.endsWith("ان") && isKnown(x.slice(0, -2))) return true;
+    return /^ن.{2,}[دت]$/.test(x) && isKnown(x.slice(1) + "ه");
+}
+/** May the word without its «ه» be a word in the ezafe: a word often seen, whose form with «ه» no dictionary has? */
+export function mayBeKasra(x: string): boolean {
+    if (x.length < 2 || x.endsWith("ه")) return false;
+    if (ALSO_WITH_HE.has(x) || x === "خاطر") return true;
+    const he = x + "ه";
+    // a spoken word of its own («واسه»، «اگه»)
+    if (writtenForm(he) || ownHe(x)) return false;
+    if (isKnown(he) || (corpusBucket(he) ?? -1) >= 9) return false;
+    return (corpusBucket(x) ?? -1) >= 5 || (/(?:ها|ا)ی$/.test(x) && isKnown(x.replace(/(?:ها|ا)ی$/, "")));
+}
+/**
+ * The ezafe written «ه» («هکسره»; 1.30.0, the owner): the network of the Kasra font (util/kasra.ts) on the words our
+ * dictionaries leave open. A guess, yellow: «این کتابه» and «کتابه من» are told apart by the sentence only.
+ */
+function heKasra(m: RegExpExecArray): PatternResult | null {
+    if (!spellingReady()) return null;
+    const x = m[1].replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, "");
+    // a form judged a misspelling («برایه») has its red card
+    if (!mayBeKasra(x) || judgedFix(x + "ه")) return null;
+    const before = m.input.slice(Math.max(0, m.index - 12), m.index);
+    // «به خاطره تو» (because of you), not «خاطره» the memory («اشاره به خاطره»)
+    if (x === "خاطر" && !/(?<!(?:اشاره|توجه|راجع|مربوط|رجوع|نسبت|بازگشت)\s)(?<![\p{L}\u200c])به\s$/u.test(before)) return null;
+    const heh = m.index + m[1].length;
+    // «۶ سرعته دستی»؛ «شرحه شرحه»؛ «قانون احوال شخصیه»
+    if (NUMBER_BEFORE.test(before) || m[2] === m[1] + "ه" || (x === "شخصی" && /احوال\s$/.test(before))) return null;
+    const s = kasraScores(m.input, mayBeKasra).get(heh) ?? -1;
+    if (s <= (ALSO_WITH_HE.has(x) || PERSON.has(x) || x === "خاطر" ? KASRA_SURE : KASRA_CARD)) return null;
+    if (foreignAround(m.input, m.index, heh + 1)) return null;
+    return { message: `اگر «ه» کسرۀ اضافه است، با «ه» نوشته نمی‌شود: «${m[1]} ${m[2]}» (یا با کسره «${m[1]}\u0650 ${m[2]}»)`, replacement: m[1], alternatives: [m[1] + "\u0650"], end: m[1].length + 1, fix: false, source: S_EZAFE };
+}
+
 /** A spoken word written as another, rarer one (1.18.0): the spoken spelling. */
 /**
  * Adjectives in «با» («شاگرد باتربیت») that are also the preposition run into its noun («بادقت نگاه کرد») (1.29.0): no card where
@@ -618,8 +677,8 @@ export default createPatternRule(() => ({
         },
         {
             // the ezafe written «ه»: «کتابه سفید را» (1.19.0)
-            pattern: new RegExp(`(?<![${LETTERS}${ZWNJ}])([${LETTERS}]{2,})ه(?= ([${LETTERS}${ZWNJ}]+))`, "g"),
-            check: heEzafe
+            pattern: new RegExp(`(?<![${LETTERS}${ZWNJ}])([${LETTERS}${ZWNJ}]{2,})ه(?= ([${LETTERS}${ZWNJ}]+))`, "g"),
+            check: (m) => heKasra(m) ?? heEzafe(m)
         },
         {
             // a kashida left over from a dash, glued to the end of a word (1.16.0): «کردـ کدخدا»، «سیرـ»

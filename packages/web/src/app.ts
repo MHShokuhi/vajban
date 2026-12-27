@@ -4,6 +4,7 @@
  */
 import { TextlintKernel } from "@textlint/kernel";
 import { loadSpellingLexicon } from "../../textlint-rule-preset-farhangestan/src/util/speller";
+import { loadKasra, KasraData } from "../../textlint-rule-preset-farhangestan/src/util/kasra";
 import { openReport, sentenceAround, setupOwnerPanel, Report } from "./report";
 import {
     Msg, Settings, lintText, isAuto, isStyle, isEditing, baseRule, wordAround, splitMessage, NOT_IN_BOOK, rank,
@@ -811,7 +812,7 @@ function occurrence(text: string, word: string, pos: number): number {
 
 // the spelling lexicon is loaded after the page; until then the rule stays quiet. 1.6.16: its name carries a hash (served
 // immutable); the veil of index.html (window.vajbanLoad) does not wait for it
-type Loader = { lex?: string; finish(): void };
+type Loader = { lex?: string; kasra?: string; finish(): void };
 const loader = (window as unknown as { vajbanLoad?: Loader }).vajbanLoad;
 async function fetchLexicon(): Promise<unknown> {
     const r = await fetch(loader?.lex ?? "spelling-lexicon.json");
@@ -822,6 +823,14 @@ fetchLexicon()
         if ((data as { buckets?: unknown })?.buckets) {
             loadSpellingLexicon(data as Parameters<typeof loadSpellingLexicon>[0]);
             await check();
+            // 1.30.0: the network for «کتابه من» comes last, so nothing waits for it; without it those words get no card
+            const r = await fetch(loader?.kasra ?? "kasra.json");
+            const net = r.ok ? await r.json() : null;
+            if (net?.nets) {
+                loadKasra(net as KasraData);
+                while (checksRunning) await new Promise((r) => setTimeout(r, 30));
+                if (/ه /.test(input.value)) await check();
+            }
         }
     })
     .catch(() => undefined);
@@ -837,6 +846,7 @@ let checkGen = 0;
  */
 async function check(): Promise<boolean> {
     const gen = ++checkGen;
+    checksRunning++;
     const stale = () => gen !== checkGen;
     // the automatic typing fixes: never while an IME is composing a word, nor right after an undo
     const want: AutoMode = autoBox.checked && !autoHold && !composing ? pendingAuto : "none";
@@ -901,9 +911,12 @@ async function check(): Promise<boolean> {
         saveDraft(input.value);
         return false;
     } finally {
+        checksRunning--;
         if (!stale() && status.textContent === CHECKING) status.textContent = "";
     }
 }
+/** Checks not finished yet: the late network (1.30.0) waits for them, not to take the place of one that has automatic fixes to make. */
+let checksRunning = 0;
 function saveDraft(text: string) {
     try {
         localStorage.setItem("vajban:draft", text);

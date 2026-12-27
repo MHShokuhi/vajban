@@ -94,6 +94,12 @@ includes corrections from Persian Wikipedia contributors via Phazel's Persian Wi
 (https://creativecommons.org/licenses/by-sa/4.0/). Changes: only forms seen in real text were taken, judged one by one,
 with our own corrections.
 
+## Kasra
+
+`dist/data/kasra.json` is the neural network of the Kasra font (https://github.com/ramzxy/kasra, commit e0baa4c), by ramzxy,
+used with the author's permission, given to the maintainer of Vajban on Twitter in December 2026. Changes: the numbers and word lists packed in another form, without the words our rule
+never asks about; the code that reads them (`src/util/kasra.ts`) is our own.
+
 ## Bundled npm packages
 
 | Package | Version | Licence |

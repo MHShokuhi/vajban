@@ -168,7 +168,7 @@ export function writtenForm(word: string): string | null {
  */
 const NOT_SPOKEN = new Set(
     ("ارستو طرازو پیتنو ارگوئه ازائه بسطن تغارن توتئه طبرئه تونایی ثونی جونبی دونادل فراون " +
-        "نوجونان کوننی حورمون حیلتون مبطلا").split(" ")
+        "نوجونان کوننی حورمون حیلتون مبطلا ماشن متعاقبن").split(" ")
 );
 /** A judged misspelling that only looks like a spoken form. */
 export const notSpoken = (word: string): boolean => NOT_SPOKEN.has(word.replace(/[ي]/g, "ی").replace(/ك/g, "ک"));

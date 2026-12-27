@@ -40,7 +40,7 @@ import { raCandidates, RaCandidate } from "../util/ezafe-model";
 import { gozarCorrection } from "./gozar";
 import { isFiniteVerb } from "../util/ezafe-model";
 import { isParticiple } from "./mi-prefix";
-import { corpusBucket } from "../util/speller";
+import { corpusBucket, judgedRight } from "../util/speller";
 import { LIGHT_VERB_FORMS } from "./compound-verbs";
 import { keJoinedHere } from "./word-spacing";
 
@@ -218,6 +218,7 @@ function brokenHe(word: string): PatternResult | null {
 }
 
 function check(word: string): PatternResult | null {
+    if (judgedRight(word)) return null;
     if (NOT_COMPOUNDS.has(word) || SURNAMES.has(word) || word.startsWith("تکن")) return null;
     // «بدیوار»، «بدنیای»: «به» joined, as old books print it («به دیوار»), not «بدی‌وار»، «بدنی‌ای» (1.14.0)
     if (word.startsWith("ب") && !word.startsWith("به") && word.length >= 5 && !isKnown(word) && (isKnown(word.slice(1)) || isKnown(word.slice(1).replace(/ی$/, "")))) return beAdverb(word);

@@ -8,6 +8,9 @@
  * correction). These leave the blog list (`accept`) and Lilak too: «نیتجه»، «مذخرف»، «گرشگری» were in the blog list.
  * judged-dorost.tsv (1.27.0): forms of the Dorost font (artlesshand.github.io/dorost-font, CC BY-SA 4.0) seen in real text
  * (Wikipedia and blogs) without a red or yellow card in 1.26.0, judged the same way.
+ * judged-pasban.tsv (1.29.0): words of Pasban's list of loanwords (github.com/keyaruga33/pasban_db, ODbL 1.0) that got a wrong
+ * card in 1.28.0, judged; and words of the same kinds found while fixing them. «درست»: the word goes to the field `right`
+ * (accepted, and never taken apart: «بکس» is no «به کس»). Pasban's equivalents are not used, and a word not in this file is not judged.
  * Run: node scripts/spelling/apply-judged.cjs
  */
 const fs = require("fs");
@@ -23,7 +26,8 @@ const read = (file) => {
     return m;
 };
 // both lists leave the blog list and Lilak too
-const fonts = new Map([...read("judged-ghalatyab.tsv"), ...read("judged-dorost.tsv")]);
+const fonts = new Map([...read("judged-ghalatyab.tsv"), ...read("judged-dorost.tsv"), ...read("judged-pasban.tsv")]);
+const right = fs.readFileSync(path.join(__dirname, "judged-pasban.tsv"), "utf8").split("\n").map((l) => l.split("\t")).filter((r) => r[1] === "درست").map((r) => r[0]);
 const wrong = new Map([...read("judged-wikipedia.tsv"), ...fonts]);
 let removed = 0;
 for (const b of Object.keys(lex.buckets)) {
@@ -39,8 +43,10 @@ for (const k of ["accept", "lilak"]) {
     lex[k] = keep.join(" ");
 }
 lex.judged = [...wrong].map(([w, f]) => `${w}=${f}`).sort().join("|");
+lex.right = right.join(" ");
 if (!/judged/.test(lex.source)) lex.source += "; judged: Wikipedia forms judged misspellings, with their corrections (1.17.0)";
 if (!/Ghalatyab/.test(lex.source)) lex.source += "; and misspellings of the Ghalatyab font's list (MIT, © 2026 Mehdi Allahyari), judged (1.26.0)";
 if (!/Dorost/.test(lex.source)) lex.source += "; and misspellings of the Dorost font's list (CC BY-SA 4.0, Farzan Balkani, from Persian Wikipedia corrections via Phazel), judged (1.27.0)";
+if (!/Pasban/.test(lex.source)) lex.source += "; right, and some of judged: words of Pasban's list (ODbL 1.0, pasbans.ir), judged (1.29.0)";
 fs.writeFileSync(lexPath, JSON.stringify(lex));
 console.log("judged wrong:", wrong.size, "removed from the buckets:", removed);

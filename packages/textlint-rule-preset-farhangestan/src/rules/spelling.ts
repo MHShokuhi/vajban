@@ -14,7 +14,7 @@
 import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText, PatternResult } from "../util/pattern-rule";
 import { START, END, LETTER, ZWNJ, isNonJoining } from "../util/persian";
-import { spellingCheck, frequentNeighbour, gluedPair, isClosedWord, knownSplit, sureHomophone, judgedFix, miHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, weakNearFrequent, MAX_WORD } from "../util/speller";
+import { spellingCheck, frequentNeighbour, gluedPair, isClosedWord, knownSplit, sureHomophone, judgedFix, judgedRight, miHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, weakNearFrequent, MAX_WORD } from "../util/speller";
 import { notSpoken, spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
@@ -415,6 +415,21 @@ function heEzafe(m: RegExpExecArray): PatternResult | null {
 }
 
 /** A spoken word written as another, rarer one (1.18.0): the spoken spelling. */
+/**
+ * Adjectives in «با» («شاگرد باتربیت») that are also the preposition run into its noun («بادقت نگاه کرد») (1.29.0): no card where
+ * an adjective stands (before «و», a copula, «را» or a stop, or with «ی»), else a guess, yellow, that names both.
+ */
+const BA_ADJECTIVES = new Set("بااصالت بااعتقاد باتربیت باجبروت باجنبه بادقت بارونق باطعم باظرفیت باقوام بامسئولیت بامنطق بامهارت باناموس بانظام".split(" "));
+const ADJECTIVE_PLACE = /^\s*(?:[.!؟?،؛:…»)]|$|(?:و|را|رو|است|هست|هستند|بود|بودند|شد|شده|نیست|نبود|باشد|باشه)(?![\p{L}\u200c]))/u;
+function baAdjective(m: RegExpExecArray): PatternResult | null | undefined {
+    const base = BA_ADJECTIVES.has(m[0]) ? m[0] : m[0].replace(/\u200c?ی$/, "");
+    if (!BA_ADJECTIVES.has(base)) return undefined;
+    if (base !== m[0] || ADJECTIVE_PLACE.test(m.input.slice(m.index + m[0].length))) return null;
+    const two = "با " + base.slice(2);
+    return { message: `اگر «با» حرف اضافه است: «${two}»؛ اگر صفت است، «${base}» درست است`, replacement: two, alternatives: [], fix: false };
+}
+/** A slip with two corrections as likely (1.29.0): a guess, both. */
+const TWO_READINGS = new Map([["مصاحفه", ["مصاحبه", "مصافحه"]], ["طپق", ["طبق", "تپق"]]]);
 const SPOKEN_AS_OTHER = new Map([["ولا", "والا"]]);
 
 const SOURCE = "غلط‌یاب (واژه‌نامۀ ساخته‌شده از ویکی‌پدیای فارسی؛ در دستور خط نیامده)";
@@ -450,6 +465,14 @@ export default createPatternRule(() => ({
                 // a stretch or words run together, longer than any word: no guess; and a word of the lexicon is no typo
                 // (1.6.18: both asked first, before the rest, which looks at the whole text for each word)
                 if (m[0].length > MAX_WORD) return null;
+                // (before every check of this rule, the glued preposition's too: a word that is also two goes to BA_ADJECTIVES)
+                if (judgedRight(m[0])) return null;
+                if (spellingReady()) {
+                    const ba = baAdjective(m);
+                    if (ba !== undefined) return ba;
+                    const two = TWO_READINGS.get(m[0]);
+                    if (two) return { message: `«${m[0]}» در واژه‌نامه نیست؛ شاید «${two[0]}» یا «${two[1]}»`, replacement: two[0], alternatives: [two[1]], fix: false };
+                }
                 if (spellingReady()) {
                     // a preposition or a conjunction glued to the word (1.16.0): asked before the lexicon, which holds «بمن»
                     if (!(gozarCorrection(m[0]) || MISSPELLED.has(m[0]) || misspelledHomophone(m[0]) || handledByShortcuts(m[0]))) {

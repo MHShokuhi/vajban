@@ -15,7 +15,7 @@ import { toJoined } from "../util/to-joined";
 import { createPatternRule, documentText, PatternResult } from "../util/pattern-rule";
 import { START, END, LETTER, ZWNJ, isNonJoining } from "../util/persian";
 import { spellingCheck, frequentNeighbour, gluedPair, isClosedWord, knownSplit, sureHomophone, judgedFix, miHomophone, nonwordRed, nonwordGuess, unaccounted, strangeness, accepted, spellingReady, corpusBucket, nameFirst, inLexicon, spokenInflection, weakNearFrequent, MAX_WORD } from "../util/speller";
-import { spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
+import { notSpoken, spoken, knownish, registerSegments, spokenAt } from "../util/colloquial";
 import { gozarCorrection } from "./gozar";
 import { MISSPELLED, misspelledHomophone } from "./misspellings";
 import { handledByShortcuts } from "./typing-shortcuts";
@@ -460,6 +460,21 @@ export default createPatternRule(() => ({
                 // written one the spoken-word rule offers the written form (blue) where it is sure of it,
                 // and a typo guess would be absurd anyway (a known word with a spoken ending)
                 const inSpoken = spokenAt(registerSegments(m.input), m.index);
+                // a form judged a misspelling, one by one (1.17.0, 1.26.0): red, a button; not made by «درست‌کن»
+                const judged = (): PatternResult | null => {
+                    const jf = judgedFix(m[0]);
+                    const jPrev = m.input.slice(Math.max(0, m.index - 25), m.index).match(/([\p{L}\u200c]+) $/u)?.[1] ?? "";
+                    const jNext = m.input.slice(m.index + m[0].length).match(/^ ([\p{L}\u200c]+)/u)?.[1] ?? "";
+                    // (or the second part of a compound split by a space: «جست وجوی» is the spaced-compounds rule's, not «وجوی» ←
+                    // «جست‌وجوی»; 1.19.0)
+                    const jBroken = (jNext && brokenWord(m[0], jNext)) || (jPrev && brokenWord(jPrev, m[0])) || (jPrev && (isKnown(jPrev + ZWNJ + m[0]) || inLexicon(jPrev + m[0]) || jf?.replace(/\u200c/g, "") === jPrev + m[0]));
+                    if (jf && !jBroken && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
+                        const to = written(jf) ?? jf;
+                        if (to !== m[0]) return { message: `«${m[0]}» غلط املایی است؛ درستش «${to}» است`, replacement: to, choice: true };
+                    }
+                    return null;
+                };
+                if (notSpoken(m[0])) return judged();
                 if (spoken(m[0])) return null;
                 // «توصورتم» in a spoken sentence: «تو صورتم» (the spoken-spelling rule)
                 if (/^تو/.test(m[0]) && knownish(m[0].slice(2)) && inSpoken) return null;
@@ -487,17 +502,8 @@ export default createPatternRule(() => ({
                 }
                 // a word that exists nowhere, one frequent word a typing slip away (1.15.0): red; the correction is made by
                 // «درست‌کن» when the slip is of a sure kind, else offered as a button only
-                // a Wikipedia form judged a misspelling, one by one (1.17.0): red, a button; not made by «درست‌کن»
-                const jf = judgedFix(m[0]);
-                const jPrev = m.input.slice(Math.max(0, m.index - 25), m.index).match(/([\p{L}\u200c]+) $/u)?.[1] ?? "";
-                const jNext = m.input.slice(m.index + m[0].length).match(/^ ([\p{L}\u200c]+)/u)?.[1] ?? "";
-                // (or the second part of a compound split by a space: «جست وجوی» is the spaced-compounds rule's, not «وجوی» ←
-                // «جست‌وجوی»; 1.19.0)
-                const jBroken = (jNext && brokenWord(m[0], jNext)) || (jPrev && brokenWord(jPrev, m[0])) || (jPrev && (isKnown(jPrev + ZWNJ + m[0]) || inLexicon(jPrev + m[0]) || jf?.replace(/\u200c/g, "") === jPrev + m[0]));
-                if (jf && !jBroken && !nameContext(m.input, m.index, m.index + m[0].length, "list") && !surelyName(m.input, m.index, m.index + m[0].length) && !foreignAround(m.input, m.index, m.index + m[0].length)) {
-                    const to = written(jf) ?? jf;
-                    if (to !== m[0]) return { message: `«${m[0]}» غلط املایی است؛ درستش «${to}» است`, replacement: to, choice: true };
-                }
+                const jr = judged();
+                if (jr) return jr;
                 // a verb with «می» one sure homophone letter from a known verb, also a spoken one (1.19.0, a reader:
                 // «می‌طونستم» ← «می‌تونستم»): red, a button, in spoken sentences too
                 const mh = miHomophone(m[0]);

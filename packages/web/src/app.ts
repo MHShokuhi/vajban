@@ -136,6 +136,42 @@ const input = {
         return !sel || sel.isCollapsed;
     }
 };
+/*
+ * The longest text the page takes (the owner, 12-18: a 20,000-letter text froze the page). Measured in the owner's
+ * Safari: up to 1,500 letters no freeze at all; 2,500 about 0.3 s; 5,000 in several paragraphs 2 to 3.6 s. A longer
+ * paste comes in up to the limit, and a line says so; a counter under the text shows how much is used.
+ */
+const MAX_TEXT = 1500;
+let capNote = "";
+const faNum = (n: number) => n.toLocaleString("fa-IR");
+/** How many letters may still come in, the selection that the new text replaces counted as free. */
+function roomLeft(): number {
+    const sel = window.getSelection();
+    const selected = sel && !sel.isCollapsed && box.contains(sel.anchorNode) ? sel.toString().length : 0;
+    return Math.max(0, MAX_TEXT - (box.textContent ?? "").length + selected);
+}
+function capped(t: string, room: number): string {
+    if (t.length <= room) return t;
+    capNote = `متن بیش از ${faNum(MAX_TEXT)} نویسه بود؛ فقط ${faNum(MAX_TEXT)} نویسۀ اول آمد. متن بلند را تکه‌تکه بررسی کنید.`;
+    return t.slice(0, room);
+}
+function showCounter() {
+    const el = document.getElementById("counter");
+    if (!el) return;
+    const n = (box.textContent ?? "").length;
+    el.textContent = `${faNum(n)} از ${faNum(MAX_TEXT)} نویسه`;
+    el.classList.toggle("full", n >= MAX_TEXT);
+}
+box.addEventListener("input", showCounter);
+box.addEventListener("beforeinput", (ev) => {
+    // typing past the limit: nothing comes in (a paste is cut by the paste handler)
+    if (!/^insert(Text|ReplacementText|Paragraph|LineBreak)$/.test(ev.inputType) || ev.isComposing) return;
+    if (pasted) return;
+    if (roomLeft() < Math.max(1, (ev.data ?? "\n").length)) {
+        ev.preventDefault();
+        status.textContent = `بیشترین اندازۀ متن ${faNum(MAX_TEXT)} نویسه است.`;
+    }
+});
 let composing = false;
 box.addEventListener("compositionstart", () => (composing = true));
 box.addEventListener("compositionend", () => {
@@ -145,7 +181,11 @@ box.addEventListener("compositionend", () => {
 // plain text only: no fonts, colours or links come in with a paste
 box.addEventListener("paste", (ev) => {
     ev.preventDefault();
-    const t = (ev.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n");
+    const t = capped((ev.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n"), roomLeft());
+    if (!t) {
+        status.textContent = `بیشترین اندازۀ متن ${faNum(MAX_TEXT)} نویسه است.`;
+        return;
+    }
     pasted = true; // the input handler fixes the whole text after a paste
     document.execCommand("insertText", false, t);
 });
@@ -840,7 +880,9 @@ async function check(): Promise<boolean> {
         closePopover();
         renderMarks(text);
         buildCards(text);
-        status.textContent = "";
+        status.textContent = capNote;
+        capNote = "";
+        showCounter();
         saveDraft(text);
         return true;
     } catch (e) {
@@ -1814,9 +1856,9 @@ pasteBtn.addEventListener("click", () => {
     if (!navigator.clipboard?.readText) return void denied();
     const at = document.activeElement === box ? caret() : null;
     navigator.clipboard.readText().then((t) => {
-        t = t.replace(/\r\n?/g, "\n");
-        if (!t) return;
         const cur = input.value;
+        t = capped(t.replace(/\r\n?/g, "\n"), Math.max(0, MAX_TEXT - cur.length));
+        if (!t) return;
         remember();
         const pos = cur === "" ? 0 : at ?? cur.length;
         input.value = cur === "" ? t : cur.slice(0, pos) + t + cur.slice(pos);
@@ -1827,7 +1869,7 @@ pasteBtn.addEventListener("click", () => {
         changesEl.hidden = true;
         clearMarks();
         schedule();
-        status.textContent = "متن چسبانده شد.";
+        status.textContent = capNote || "متن چسبانده شد.";
     }, denied);
 });
 
@@ -1959,8 +2001,10 @@ if (!initial) {
     } catch {
         /* storage may be unavailable */
     }
+    if (initial.length > MAX_TEXT) initial = initial.slice(0, MAX_TEXT);
     input.value = initial;
 }
+showCounter();
 try {
     const c = initial ? localStorage.getItem("vajban:colloquial") : null;
     setColloquial(c === "yes" ? true : c === "no" ? false : null);

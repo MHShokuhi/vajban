@@ -108,7 +108,7 @@ export function loaderPage(setup?: (w: any) => void): any {
     const src = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
     const html = "<!doctype html><html><head></head>" + src.replace(/<script src="app\.js"[^>]*><\/script>/, "") + "</html>";
     const dom = new JSDOM(html, { url: "https://vajban.test/", runScripts: "outside-only", pretendToBeVisual: true });
-    const loader = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => /vajbanLoad/.test(s));
+    const loader = [...dom.window.document.scripts].map((s: any) => s.textContent ?? "").find((s) => /vajbanLoad/.test(s));
     if (setup) setup(dom.window);
     dom.window.eval(loader);
     return dom.window;
